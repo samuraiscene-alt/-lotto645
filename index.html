@@ -7,7 +7,7 @@
 <title>로또 6/45 분석기</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=20261231-sync">
+<link rel="stylesheet" href="style.css?v=20261231-save-methods">
 </head>
 <body>
 <div class="wrap">
@@ -57,8 +57,12 @@
   <div class="recommendActions recommendControls"><button class="primary" id="generateBtn">추천번호 만들기</button><button type="button" class="wheelSelect countWheel" id="setCountWheelBtn" data-wheel="count"><span>10세트</span><b>⌃⌄</b></button><select id="setCount" hidden><option>5</option><option selected>10</option><option>20</option></select><button class="secondary includeToggleBtn" id="includeToggleBtn" type="button"><span id="includeCount">고정수 0개</span></button><button class="secondary excludeToggleBtn" id="excludeToggleBtn" type="button"><span id="excludeCount">제외수 0개</span></button></div>
   <div id="includePicker" class="includePicker" hidden><div class="includePickerTitle">우선 추천할 고정수 후보를 선택하세요</div><div id="includeGrid" class="includeGrid"></div><div id="includeSelected" class="includeSelected">선택된 고정수 없음</div></div>
   <div id="excludePicker" class="excludePicker" hidden><div class="excludePickerTitle">제외할 번호를 선택하세요 <span>(최대 39개)</span></div><div id="excludeGrid" class="excludeGrid"></div><div id="excludeSelected" class="excludeSelected">선택된 번호 없음 · 최대 39개</div></div>
-  <div class="saveRow"><button id="saveBtn" disabled>이번 주 추천번호 저장</button><span id="saveInfo" class="hint"></span></div>
   <div id="sets" class="sets"></div>
+  <div class="saveRow">
+    <button type="button" class="primary" id="saveBtn" disabled>종합 추천 번호 저장</button>
+    <button type="button" class="primary" id="saveConditionedBtn" disabled>고정수·제외수 번호 저장</button>
+    <span id="saveInfo" class="hint" role="status"></span>
+  </div>
   <details class="manualEntry"><summary>GPT 추천번호 직접 저장</summary><div class="manualEntryBody"><p class="hint">한 줄에 6개씩, 최대 10세트. 앱 추천과 별도 기록으로 저장됩니다.</p><textarea id="manualSets" rows="10" inputmode="numeric" placeholder="1 18 19 22 32 45&#10;5 11 21 30 31 44"></textarea><button type="button" id="manualSaveBtn" class="secondary">다음 회차 GPT 번호 저장</button><p id="manualSaveInfo" class="hint" role="status" aria-live="polite"></p></div></details>
   <div id="savedInline" class="savedInline" hidden>
     <button type="button" id="savedInlineToggle" class="savedInlineToggle"><span>저장한 추천번호 보기</span><b>⌄</b></button>
@@ -77,13 +81,13 @@
       <div id="reductionSelection" class="reductionSelection">후보 번호를 선택하세요. 0/6</div>
       <div class="reductionActions">
         <button type="button" class="secondary" id="reductionClearBtn">선택 초기화</button>
-        <button type="button" class="secondary" id="reductionSaveAllBtn" disabled>후보군 전체 저장</button>
         <button type="button" class="secondary" id="reductionHalfBtn">내 선택 + 자동 완성</button>
         <button type="button" class="primary" id="reductionAutoBtn">후보군에서 자동 6개</button>
       </div>
-      <button type="button" class="primary reductionPickSaveBtn" id="reductionPickSaveBtn" disabled>현재 6개 조합 저장</button>
+      <button type="button" class="primary reductionPickSaveBtn" id="reductionPickSaveBtn" disabled>번호 줄이기 번호 저장</button>
+      <p id="reductionSaveInfo" class="hint reductionSaveInfo" role="status"></p>
+      <button type="button" class="secondary reductionCandidateSaveBtn" id="reductionSaveAllBtn" disabled>후보군 분석자료 저장</button>
       <details id="reductionSaved" class="reductionSaved" hidden><summary><span>저장한 번호 추리기 보기</span><b id="reductionSavedCount">0세트</b><i aria-hidden="true">⌄</i></summary><div class="reductionHistoryBody"><div id="reductionSavedTitle" class="reductionSavedTitle"></div><div id="reductionSavedList" class="reductionSavedList"></div></div></details>
-      <p id="reductionSaveInfo" class="hint reductionSaveInfo" role="status" aria-live="polite"></p>
       <button type="button" class="gptCopyBtn" id="reductionCopyBtn">GPT 분석자료 복사</button>
     </div>
   </div>
@@ -160,7 +164,7 @@
 </details>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.3/dist/umd/supabase.js"></script>
 <script defer src="supabase-config.js"></script>
-<script defer src="lotto-sync.js?v=3"></script>
-<script defer src="app.js?v=20261231-sync"></script>
+<script defer src="lotto-sync.js?v=4"></script>
+<script defer src="app.js?v=20261231-save-methods"></script>
 </body>
 </html>

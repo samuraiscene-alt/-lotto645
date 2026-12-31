@@ -506,8 +506,10 @@ function renderReductionSaved(){
   const records=history.records.filter(item=>item.candidateSavedAt||(item.sets||[]).length).sort((a,b)=>reductionRecordDate(b).localeCompare(reductionRecordDate(a)));
   const totalSets=records.reduce((sum,item)=>sum+(item.sets||[]).length,0);
   allButton.disabled=!reductionState||!!currentRecord?.candidateSavedAt;
-  allButton.textContent=currentRecord?.candidateSavedAt?"후보군 전체 저장 완료":"후보군 전체 저장";
-  pickButton.disabled=!reductionState||reductionSelected.length!==6;
+  allButton.textContent=currentRecord?.candidateSavedAt?"후보군 분석자료 저장 완료":"후보군 분석자료 저장";
+  const selected=reductionSelected.join(",");
+  const alreadySaved=Boolean(currentRecord?.sets?.some(item=>item.numbers.join(",")===selected));
+  pickButton.disabled=!reductionState||reductionSelected.length!==6||alreadySaved;
   box.hidden=!records.length;
   if(countLabel)countLabel.textContent=totalSets+"세트";
   title.textContent="연도별 저장 기록 · 누적 "+totalSets+"세트 / "+records.length+"주";
@@ -571,13 +573,23 @@ function saveReductionPick(){
   if(!record){record=reductionRecordTemplate(reductionState);history.records.push(record);}
   if(record.sets.some(item=>item.numbers.join(",")===numbers.join(","))){$("reductionSaveInfo").textContent="이미 저장된 조합이야.";return;}
   const savedSet={numbers,savedAt:new Date().toISOString()};
-  savedSet.syncId=window.lottoData?.saveReduction(reductionRecordTemplate(reductionState),savedSet);
   record.sets.push(savedSet);
   history.records.sort((a,b)=>(a.targetDraw||0)-(b.targetDraw||0));
-  saveReductionHistory(history);
-  $("reductionSaveInfo").textContent=`✓ ${targetDraw||"다음"}회 후보군과 번호 조합 저장 완료`;
+  const persist=syncId=>{
+    savedSet.syncId=syncId;
+    saveReductionHistory(history);
+  };
+  try{
+    if(window.lottoData) window.lottoData.saveReduction(reductionRecordTemplate(reductionState),savedSet,persist);
+    else persist();
+  }catch{
+    $("reductionSaveInfo").textContent="번호 저장에 실패했습니다. 기기 저장 공간을 확인해 주세요.";
+    return;
+  }
+  $("reductionSaveInfo").textContent=`✓ ${targetDraw||"다음"}회 번호 줄이기 1세트 저장 완료`;
   showSaveSuccess();
   renderReductionSaved();
+  $("reductionSaved").open=true;
 }
 function reductionHistoryForExport(){
   return getReductionHistory().records.map(record=>{
@@ -693,7 +705,16 @@ function normalizedScore(count){
 
 function historySource(saved){return saved?.source==="gpt"?"gpt":"app";}
 function completedRecommendationHistory(){
-  return getHistory().filter(h=>historySource(h)==="app"&&h?.sets?.length&&sourceRows.some(r=>r.draw===h.targetDraw));
+  const latestByDraw=new Map();
+  for(const record of getHistory()){
+    if(historySource(record)==="app"&&record.sets?.length&&sourceRows.some(r=>r.draw===record.targetDraw)){
+      const previous=latestByDraw.get(record.targetDraw);
+      if(!previous||(record.savedAt||"")>=(previous.savedAt||"")){
+        latestByDraw.set(record.targetDraw,record);
+      }
+    }
+  }
+  return [...latestByDraw.values()];
 }
 function performanceFeedback(){
   const completed=completedRecommendationHistory(), multiplier=Array(46).fill(1);
@@ -774,6 +795,8 @@ function generate(){
   const weights=recommendationWeights();
   fixed.forEach(n=>{if(!ex.has(n)) weights[n]*=3.5;});
   generated=[];
+  generatedDataSnapshot=null;
+  updateRecommendationSaveButtons();
   const cnt=Number($("setCount").value),seen=new Set();
   let attempts=0;
   while(generated.length<cnt&&attempts<5000){
@@ -786,16 +809,19 @@ function generate(){
     const s=weightedPick(pool,weights,6),key=s.join(",");
     if(!seen.has(key)&&rareAccept(s)){seen.add(key);generated.push(s);}
   }
-  if(!generated.length){alert("현재 고정수/제외수 조건으로 조합을 만들 수 없습니다.");return;}
+  if(!generated.length){renderSets();$("saveInfo").textContent="";alert("현재 고정수/제외수 조건으로 조합을 만들 수 없습니다.");return;}
   const ranked = Array.from({length:45},(_,i)=>i+1).sort((a,b)=>weights[b]-weights[a]||a-b);
   generatedDataSnapshot = {
+    baseDraw: latestDrawData?.draw||rows[0]?.draw||null,
     settings: recommendationSnapshot(),
     weights: ranked.map((number,index)=>({number,weight:weights[number],rank:index+1})),
     appearances: {year:countsFor(52).slice(1),halfYear:countsFor(26).slice(1),threeMonths:countsFor(13).slice(1)},
   };
   renderSets();
-  $("saveBtn").disabled=false;
-  $("saveInfo").textContent=latestDrawData?latestDrawData.draw+1+"회용으로 저장 가능":"저장 가능";
+  updateRecommendationSaveButtons();
+  const baseDraw=generatedDataSnapshot.baseDraw;
+  const label=recommendationHistoryLabel(generatedDataSnapshot);
+  $("saveInfo").textContent=`${baseDraw?baseDraw+1+"회 · ":""}${label} ${generated.length}세트 저장 가능`;
 }
 
 function seededRandom(seed){
@@ -932,6 +958,40 @@ function saveHistory(history){
   localStorage.setItem(HISTORY_KEY,JSON.stringify(history));
 }
 
+function recommendationRoundKey(record){
+  return `${record.targetDraw}:${historySource(record)}`;
+}
+
+function recommendationRecordKey(record){
+  const round=recommendationRoundKey(record);
+  if(historySource(record)==="gpt") return round;
+  const sets=(Array.isArray(record.sets)?record.sets:[])
+    .map(set=>Array.isArray(set)?set:set?.numbers).filter(set=>set?.length===6);
+  const timestamp=Date.parse(record.savedAt);
+  return JSON.stringify([round,Number.isFinite(timestamp)?timestamp:null,sets]);
+}
+
+function isRecommendationDeleted(record,deleted){
+  return deleted.has(recommendationRoundKey(record))||deleted.has(recommendationRecordKey(record));
+}
+
+function hasNumberConditions(settings){
+  return Boolean(settings?.fixed?.length||settings?.excluded?.length);
+}
+
+function recommendationHistoryLabel(record){
+  if(historySource(record)==="gpt") return "GPT 직접 입력";
+  if(!Array.isArray(record.settings?.fixed)||!Array.isArray(record.settings?.excluded)) return "앱 생성";
+  return hasNumberConditions(record.settings)?"고정수·제외수":"종합 추천";
+}
+
+function updateRecommendationSaveButtons(){
+  const snapshot=generatedDataSnapshot;
+  const conditioned=hasNumberConditions(snapshot?.settings);
+  $("saveBtn").disabled=!snapshot||conditioned;
+  $("saveConditionedBtn").disabled=!snapshot||!conditioned;
+}
+
 async function hydrateRecommendationHistoryArchive(){
   try{
     const response=await fetch("./lotto_analysis_history.json?t="+Date.now(),{cache:"no-store"});
@@ -940,12 +1000,12 @@ async function hydrateRecommendationHistoryArchive(){
     if(!Array.isArray(archive.records)) return;
     const deleted=new Set(JSON.parse(localStorage.getItem(HISTORY_DELETED_KEY)||"[]"));
     const history=getHistory();
-    const existing=new Set(history.map(item=>`${item.targetDraw}:${historySource(item)}`));
+    const existing=new Set(history.map(recommendationRecordKey));
     let changed=false;
     for(const record of archive.records){
       const source=record.source==="gpt"?"gpt":"app";
-      const key=`${record.targetDraw}:${source}`;
-      if(!record.targetDraw||deleted.has(key)||existing.has(key)||!Array.isArray(record.sets)) continue;
+      const key=recommendationRecordKey(record);
+      if(!record.targetDraw||isRecommendationDeleted(record,deleted)||existing.has(key)||!Array.isArray(record.sets)) continue;
       const sets=record.sets.map(set=>Array.isArray(set)?set:(set?.numbers||[])).filter(set=>set.length===6);
       if(!sets.length) continue;
       const settings=record.settings||{};
@@ -993,7 +1053,9 @@ function recommendationSnapshot(){
 
 function recoverKnownHistory(){
   const history=getHistory();
-  if(history.length || localStorage.getItem(RECOVERY_1243_KEY)==="deleted") return;
+  if(history.length || localStorage.getItem(RECOVERY_1243_KEY)) return;
+  const deleted=new Set(JSON.parse(localStorage.getItem(HISTORY_DELETED_KEY)||"[]"));
+  if(isRecommendationDeleted(RECOVERY_1243,deleted)) return;
   saveHistory([RECOVERY_1243]);
   localStorage.setItem(STORAGE_KEY,JSON.stringify(RECOVERY_1243));
   localStorage.setItem(RECOVERY_1243_KEY,"restored");
@@ -1002,34 +1064,46 @@ function recoverKnownHistory(){
 function migrateLegacySaved(){
   const old=getSaved();
   if(!old?.sets?.length) return;
+  const deleted=new Set(JSON.parse(localStorage.getItem(HISTORY_DELETED_KEY)||"[]"));
+  if(isRecommendationDeleted(old,deleted)) return;
   const history=getHistory();
-  if(!history.some(x=>x.targetDraw===old.targetDraw&&historySource(x)==="app")){
+  if(!history.some(x=>recommendationRecordKey(x)===recommendationRecordKey(old))){
     history.push({...old,settings:old.settings||null});
     history.sort((a,b)=>(a.targetDraw||0)-(b.targetDraw||0));
     saveHistory(history);
   }
 }
 
-function saveGenerated(){
-  if(!generated.length) return;
-  const baseDraw=latestDrawData?.draw||rows[0]?.draw||null;
+function saveGenerated(conditioned){
+  const snapshot=generatedDataSnapshot;
+  if(!snapshot||!generated.length||hasNumberConditions(snapshot.settings)!==conditioned) return;
+  const {baseDraw,settings,weights}=snapshot;
   const payload={
     savedAt:new Date().toISOString(),
     baseDraw,
     targetDraw:baseDraw?baseDraw+1:null,
     source:"app",
-    sets:generated.map(s=>[...s]),
-    settings:recommendationSnapshot()
+    sets:generated.map(set=>[...set]),
+    settings,
+    weights
   };
-  payload.weights=generatedDataSnapshot?.weights??null;
-  payload.syncId=window.lottoData?.saveRecommendation({...payload,settings:generatedDataSnapshot?.settings||payload.settings},generatedDataSnapshot);
-  localStorage.setItem(STORAGE_KEY,JSON.stringify(payload));
   const history=getHistory();
-  const idx=history.findIndex(x=>x.targetDraw===payload.targetDraw&&historySource(x)==="app");
-  if(idx>=0) history[idx]=payload; else history.push(payload);
+  history.push(payload);
   history.sort((a,b)=>(a.targetDraw||0)-(b.targetDraw||0));
-  saveHistory(history);
-  $("saveInfo").textContent=`✓ ${payload.targetDraw||"다음"}회 추천번호 저장 완료 · 누적 ${history.length}회`;
+  const persist=syncId=>{
+    payload.syncId=syncId;
+    saveHistory(history);
+  };
+  try{
+    if(window.lottoData) window.lottoData.saveRecommendation(payload,snapshot,persist);
+    else persist();
+  }catch{
+    $("saveInfo").textContent="저장 중 오류가 발생했습니다. 저장 기록을 확인해 주세요.";
+    return;
+  }
+  generatedDataSnapshot=null;
+  updateRecommendationSaveButtons();
+  $("saveInfo").textContent=`✓ ${payload.targetDraw||"다음"}회 ${recommendationHistoryLabel(payload)} ${payload.sets.length}세트 저장 완료`;
   showSaveSuccess();
   autoCheckSaved();
   $("savedInlineBody").hidden=false;
@@ -1111,8 +1185,8 @@ function savedHistoryCard(saved){
   const target=sourceRows.find(r=>r.draw===saved.targetDraw);
   const win=target?new Set(target.nums):null, settings=saved.settings||{};
   const dateText=saved.savedAt?new Date(saved.savedAt).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
-  return `<div class="historySwipe" data-draw="${saved.targetDraw}" data-source="${historySource(saved)}"><button type="button" class="historyDelete" aria-label="${saved.targetDraw}회 기록 삭제">삭제</button><details class="historyDraw">
-    <summary><span><b>${saved.targetDraw||"다음"}회</b><small>${historySource(saved)==="gpt"?"GPT 직접 입력":"앱 생성"} · ${target?"대조 완료":"추첨 전"}</small></span><strong>추천 ${saved.sets.length}세트</strong></summary>
+  return `<div class="historySwipe" data-record="${encodeURIComponent(recommendationRecordKey(saved))}"><button type="button" class="historyDelete" aria-label="${saved.targetDraw}회 기록 삭제">삭제</button><details class="historyDraw">
+    <summary><span><b>${saved.targetDraw||"다음"}회</b><small>${recommendationHistoryLabel(saved)} · ${target?"대조 완료":"추첨 전"}</small></span><strong>추천 ${saved.sets.length}세트</strong></summary>
     <div class="historyDrawBody">
       <div class="historySettings">
         ${historySource(saved)==="gpt"?`<span>출처 <b>GPT 직접 입력</b></span><span>저장 <b>${dateText}</b></span>`:`<span>전략 <b>${historyStrategyLabel(settings.strategy)}</b></span><span>기간 <b>${historyPeriodLabel(settings.period)}</b></span><span>희소성 <b>${settings.rareMode?"ON":"OFF"}</b></span><span>저장 <b>${dateText}</b></span>`}
@@ -1144,7 +1218,7 @@ function buildGptAnalysisText(){
   lines.push(`저장 기록: ${history.length}건 / 결과 대조 완료 ${history.filter(h=>sourceRows.some(r=>r.draw===h.targetDraw)).length}건`,"");
   history.forEach(saved=>{
     const target=sourceRows.find(r=>r.draw===saved.targetDraw),st=saved.settings||{};
-    lines.push(`--- ${saved.targetDraw||"다음"}회 · ${historySource(saved)==="gpt"?"GPT 직접 입력":"앱 생성"} ---`);
+    lines.push(`--- ${saved.targetDraw||"다음"}회 · ${recommendationHistoryLabel(saved)} ---`);
     lines.push(historySource(saved)==="gpt"?"추천 당시: GPT 직접 입력 / 앱 가중치·분석기간 미적용":`추천 당시: 전략 ${historyStrategyLabel(st.strategy)} / 기간 ${historyPeriodLabel(st.period)} / 희소성 ${st.rareMode?"ON":"OFF"}`);
     lines.push(`고정수: ${st.fixed?.length?st.fixed.join(" · "):"없음"}`);
     lines.push(`제외수: ${st.excluded?.length?st.excluded.join(" · "):"없음"}`);
@@ -1207,33 +1281,29 @@ function autoCheckSaved(){
   const grouped=[...years.entries()].sort((a,b)=>b[0]-a[0]).map(([year,months])=>{
     const yearRecords=[...months.values()].flat();
     const monthHtml=[...months.entries()].sort((a,b)=>b[0]-a[0]).map(([month,records])=>
-      `<details class="historyMonthGroup"><summary><span>${month}월</span><b>${records.length}회차</b><i aria-hidden="true">⌄</i></summary><div class="historyMonthBody">${records.map(savedHistoryCard).join("")}</div></details>`
+      `<details class="historyMonthGroup"><summary><span>${month}월</span><b>${records.length}건</b><i aria-hidden="true">⌄</i></summary><div class="historyMonthBody">${records.map(savedHistoryCard).join("")}</div></details>`
     ).join("");
-    return `<details class="historyYearGroup"><summary><span>${year}년</span><b>${months.size}개월 · ${yearRecords.length}회차</b><i aria-hidden="true">⌄</i></summary><div class="historyYearBody">${monthHtml}</div></details>`;
+    return `<details class="historyYearGroup"><summary><span>${year}년</span><b>${months.size}개월 · ${yearRecords.length}건</b><i aria-hidden="true">⌄</i></summary><div class="historyYearBody">${monthHtml}</div></details>`;
   }).join("");
   body.innerHTML=`
-    <div class="historyOverview"><b>연도별 저장 기록</b><span>누적 ${history.length}회차 · 결과 대조 완료 ${completed}회차</span></div>
+    <div class="historyOverview"><b>연도별 저장 기록</b><span>누적 ${history.length}건 · 결과 대조 완료 ${completed}건</span></div>
     <div class="historyList">${grouped}</div>`;
   bindHistorySwipe();
 }
 
-function deleteHistoryDraw(draw,source){
-  if(draw===1243&&source==="app") localStorage.setItem(RECOVERY_1243_KEY,"deleted");
-  const records=getHistory().filter(h=>h.targetDraw===draw&&historySource(h)===source);
-  records.forEach(item=>window.lottoData?.removeRecommendation(item));
+function deleteHistoryRecord(record){
+  const key=recommendationRecordKey(record);
+  if(key===recommendationRecordKey(RECOVERY_1243)) localStorage.setItem(RECOVERY_1243_KEY,"deleted");
+  window.lottoData?.removeRecommendation(record);
   const deleted=new Set(JSON.parse(localStorage.getItem(HISTORY_DELETED_KEY)||"[]"));
-  deleted.add(`${draw}:${source}`);
+  deleted.add(key);
   localStorage.setItem(HISTORY_DELETED_KEY,JSON.stringify([...deleted]));
-  let history=getHistory().filter(h=>!(h.targetDraw===draw&&historySource(h)===source));
+  const history=getHistory().filter(item=>recommendationRecordKey(item)!==key);
   saveHistory(history);
-  const current=getSaved();
-  if(source==="app"&&current?.targetDraw===draw){
-    localStorage.removeItem(STORAGE_KEY);
-    const newest=history.filter(x=>historySource(x)==="app").sort((a,b)=>(b.targetDraw||0)-(a.targetDraw||0))[0];
-    if(newest) localStorage.setItem(STORAGE_KEY,JSON.stringify(newest));
-  }
+  const legacy=getSaved();
+  if(legacy&&recommendationRecordKey(legacy)===key) localStorage.removeItem(STORAGE_KEY);
   autoCheckSaved();
-  $("saveInfo").textContent=history.length?`✓ ${draw}회 ${source==="gpt"?"GPT":"앱"} 기록 삭제 완료 · 누적 ${history.length}건`:`✓ ${draw}회 기록 삭제 완료`;
+  $("saveInfo").textContent=`✓ ${record.targetDraw||"다음"}회 ${recommendationHistoryLabel(record)} 기록 삭제 완료`;
 }
 function bindHistorySwipe(){
   document.querySelectorAll(".historySwipe").forEach(row=>{
@@ -1244,7 +1314,13 @@ function bindHistorySwipe(){
     header.addEventListener("touchstart",e=>{if(e.touches.length!==1)return;startX=e.touches[0].clientX;startY=e.touches[0].clientY;dx=0;tracking=true;header.style.transition="none";},{passive:true});
     header.addEventListener("touchmove",e=>{if(!tracking)return;const x=e.touches[0].clientX-startX,y=e.touches[0].clientY-startY;if(Math.abs(y)>Math.abs(x)&&Math.abs(y)>8){tracking=false;reset();return;}dx=Math.min(0,Math.max(-88,x));header.style.transform=`translateX(${dx}px)`;},{passive:true});
     header.addEventListener("touchend",()=>{if(!tracking)return;tracking=false;header.style.transition="transform .22s ease";if(dx<-44){header.style.transform="translateX(-78px)";row.classList.add("swiped");}else reset();});
-    del.onclick=()=>{const draw=Number(row.dataset.draw),source=row.dataset.source;if(!confirm(`${draw}회 ${source==="gpt"?"GPT 직접 입력":"앱 생성"} 기록을 완전히 삭제할까요?\n삭제하면 누적 통계에서도 제외되며 되돌릴 수 없습니다.`))return;deleteHistoryDraw(draw,source);};
+    del.onclick=()=>{
+      const key=decodeURIComponent(row.dataset.record);
+      const record=getHistory().find(item=>recommendationRecordKey(item)===key);
+      if(record&&confirm(`${record.targetDraw||"다음"}회 ${recommendationHistoryLabel(record)} ${record.sets.length}세트를 삭제할까요?`)){
+        deleteHistoryRecord(record);
+      }
+    };
   });
 }
 
@@ -1358,8 +1434,8 @@ $("excludeToggleBtn").onclick = () => {
   updateExcludeCount();
 };
 
-$("saveBtn").onclick =
-  saveGenerated;
+$("saveBtn").onclick=()=>saveGenerated(false);
+$("saveConditionedBtn").onclick=()=>saveGenerated(true);
 if($("manualSaveBtn"))$("manualSaveBtn").onclick=saveManualSets;
 $("savedInlineToggle").onclick=()=>{
   const body=$("savedInlineBody");
@@ -1389,7 +1465,9 @@ $("clearBtn").onclick = ()=>{
 
   $("checkResult").innerHTML="";
 
-  $("saveBtn").disabled=true;
+  generatedDataSnapshot=null;
+  updateRecommendationSaveButtons();
+  $("saveInfo").textContent="";
 };
 
 $("period").onchange = ()=>{
