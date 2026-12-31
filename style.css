@@ -270,3 +270,27 @@
   transform:rotate(-45deg);
 }
 .reductionNum:disabled small{color:inherit}
+
+.latestCheckBtn{margin-top:14px;min-height:44px}
+.drawComparison{width:min(36rem,calc(100% - 24px));max-height:min(86dvh,48rem);padding:0;border:1px solid var(--line);border-radius:20px;background:#fff;color:var(--text);box-shadow:0 20px 48px rgba(17,24,39,.24);overflow:auto}
+.drawComparison::backdrop{background:rgba(15,23,42,.55)}
+.drawComparisonHead{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:#fff;border-bottom:1px solid var(--line)}
+.drawComparisonHead h2{margin:0}
+.drawComparisonHead button{min-height:44px}
+.drawComparisonBody{padding:12px 16px 16px}
+.drawComparisonWinning p{margin:0 0 6px;font-weight:750}
+.drawNumberLine{display:flex;align-items:center;gap:4px}
+.drawNumber{display:grid;place-items:center;flex:none;min-width:26px;height:26px;border-radius:50%;background:#eef1f5;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+.drawNumber.drawMatch{color:#fff;background:#1557ad}
+.drawNumber.drawBonus{color:#713f12;background:#fef3c7;outline:1px dashed #92400e;outline-offset:-1px}
+.drawComparisonLegend{margin:8px 0 0}
+.drawComparisonGroup{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.drawComparisonGroup h3{margin:0;font-size:15px}
+.drawComparisonGroup h3 small{margin-left:4px;color:#475569;font-weight:750}
+.drawComparisonGroup ol{margin:8px 0 0;padding-inline-start:1.75rem;color:#475569;font-size:12px;font-variant-numeric:tabular-nums}
+.drawComparisonGroup li{padding:6px 4px;border-bottom:1px solid #eef1f5}
+.drawComparisonGroup li .drawNumberLine{display:inline-flex;color:var(--text);vertical-align:middle}
+.drawComparisonGroup li strong{display:inline-block;margin:4px 0 0 8px;color:var(--text);vertical-align:middle}
+@media(max-width:380px){
+  .drawComparisonGroup li strong{display:block;margin-left:0}
+}

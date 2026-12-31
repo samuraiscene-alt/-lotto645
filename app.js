@@ -4,6 +4,8 @@ let current = [];
 let generated = [];
 let generatedDataSnapshot = null;
 let latestDrawData = null;
+let loadingDraws = false;
+let lastDrawCheck = 0;
 let recommendationStrategy = "balanced";
 let rareMode = false;
 let rarityNumbers = [];
@@ -205,34 +207,43 @@ function setStatus(kind,text){
   el.textContent = text;
 }
 
+const LIVE_DRAW_FILE = "https://raw.githubusercontent.com/samuraiscene-alt/-lotto645/main/lotto_data.json";
+const DRAW_CACHE_KEY = "lotto645_published_draws_v1";
+const DRAW_POPUP_KEY = "lotto645_weekly_popup_seen_v1";
+const HOUR_MS = 60*60*1000;
+
+async function fetchPublishedDraws(url){
+  const response=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(5000)});
+  if(!response.ok) throw new Error("당첨번호 파일을 읽을 수 없습니다.");
+  const data=await response.json();
+  if(!Array.isArray(data)) throw new Error("당첨번호 자료 형식이 잘못됐습니다.");
+  return data.map(row=>({
+    draw:Number(row.draw),date:row.date||null,
+    nums:Array.isArray(row.nums)?row.nums.map(Number):[],bonus:Number(row.bonus)
+  })).filter(row=>Number.isInteger(row.draw)&&row.draw>0&&
+    row.nums.length===6&&new Set([...row.nums,row.bonus]).size===7&&
+    [...row.nums,row.bonus].every(n=>Number.isInteger(n)&&n>=1&&n<=45))
+    .sort((a,b)=>b.draw-a.draw);
+}
+
 async function loadAutoData(){
+  if(loadingDraws) return;
+  loadingDraws=true;
+  lastDrawCheck=Date.now();
   setStatus("checking","업데이트 확인 중");
 
   try{
-    const response =
-      await fetch("./lotto_data.json?t="+Date.now(),{
-        cache:"no-store"
-      });
-
-    if(!response.ok){
-      throw new Error("lotto_data.json을 읽을 수 없습니다.");
-    }
-
-    const data = await response.json();
-
-    if(!Array.isArray(data) || !data.length){
-      throw new Error("당첨 데이터가 없습니다.");
-    }
-
-    sourceRows = data
-      .map(r=>({
-        draw:Number(r.draw),
-        date:r.date || null,
-        nums:(r.nums||[]).map(Number),
-        bonus:Number(r.bonus)
-      }))
-      .filter(r=>r.draw && r.nums.length===6)
-      .sort((a,b)=>b.draw-a.draw);
+    const [live,bundled]=await Promise.allSettled([
+      fetchPublishedDraws(LIVE_DRAW_FILE+"?t="+lastDrawCheck),
+      fetchPublishedDraws("./lotto_data.json?t="+lastDrawCheck)
+    ]);
+    let cached=[];
+    try{cached=JSON.parse(localStorage.getItem(DRAW_CACHE_KEY)||"[]");}catch{}
+    sourceRows=[live.value,bundled.value,sourceRows,cached]
+      .filter(rows=>Array.isArray(rows)&&rows.length)
+      .sort((a,b)=>b[0].draw-a[0].draw)[0]||[];
+    if(!sourceRows.length) throw new Error("당첨 데이터가 없습니다.");
+    try{localStorage.setItem(DRAW_CACHE_KEY,JSON.stringify(sourceRows));}catch{}
 
     latestDrawData = sourceRows[0];
     window.lottoData?.setRound(latestDrawData.draw + 1);
@@ -245,15 +256,75 @@ async function loadAutoData(){
     renderReduction();
     await hydrateRecommendationHistoryArchive();
 
-    setStatus("ok","최신 데이터 확인 완료");
+    if(live.value?.length||bundled.value?.length) setStatus("ok","최신 데이터 확인 완료");
+    else setStatus("warn","기기 저장 당첨번호 표시 중");
 
     autoCheckSaved();
+    updateDrawComparison();
 
   }catch(err){
 
     console.error(err);
 
     setStatus("warn","업데이트 확인 실패");
+  }finally{
+    loadingDraws=false;
+  }
+}
+
+function drawComparisonWeek(now){
+  const latest=latestDrawData;
+  const recentTime=Date.parse(latest.date+"T21:00:00+09:00");
+  // Monday at 00:00 in Korea starts the next draw's week.
+  if(now<recentTime+27*HOUR_MS){
+    return {draw:latest.draw,scheduledAt:recentTime,result:now>=recentTime?latest:null};
+  }
+  return {draw:latest.draw+1,scheduledAt:recentTime+168*HOUR_MS,result:null};
+}
+
+let displayedComparison="";
+
+function updateDrawComparison(manual=false){
+  if(!latestDrawData) return;
+  $("openDrawComparison").hidden=false;
+  const now=Date.now();
+  const {draw,scheduledAt,result}=drawComparisonWeek(now);
+  const dialog=$("drawComparison");
+  const groups=window.lottoData?.savedSetsForDraw(draw)||[];
+  const announcement=`${draw}:${result?"published":"waiting"}`;
+  let seen;
+  try{seen=localStorage.getItem(DRAW_POPUP_KEY);}catch{}
+  const scheduled=groups.length>0&&now>=scheduledAt;
+  const shouldOpen=manual||(!document.hidden&&scheduled&&seen!==announcement);
+  if(!dialog.open&&!shouldOpen) return;
+
+  const signature=JSON.stringify([draw,result,groups]);
+  if(displayedComparison!==signature){
+    displayedComparison=signature;
+    $("drawComparisonTitle").textContent=`${draw}회 저장 번호`;
+    $("drawComparisonWinning").innerHTML=result?
+      `<p>당첨번호</p><div class="drawNumberLine">${result.nums.map(n=>`<span class="drawNumber">${n}</span>`).join("")}<span aria-hidden="true">+</span><span class="drawNumber drawBonus" aria-label="보너스 ${result.bonus}">${result.bonus}</span></div>`:
+      "<p>당첨번호 발표 대기 중</p>";
+    $("drawComparisonLegend").hidden=!result;
+    const winning=new Set(result?.nums||[]);
+    $("drawComparisonGroups").innerHTML=groups.map(({label,sets})=>`
+      <section class="drawComparisonGroup">
+        <h3>${label} <small>${sets.length}세트</small></h3>
+        <ol>${sets.map(set=>{
+          const hits=set.filter(n=>winning.has(n)).length;
+          const bonus=set.includes(result?.bonus);
+          const prize=result?prizeFor(set,result):0;
+          return `<li><div class="drawNumberLine">${set.map(n=>{
+            const match=winning.has(n);
+            const isBonus=n===result?.bonus;
+            return `<span class="drawNumber${match?" drawMatch":isBonus?" drawBonus":""}" aria-label="${n}번${match?" 일치":isBonus?" 보너스":""}">${n}</span>`;
+          }).join("")}</div>${result?`<strong>${hits}개 일치${bonus?" + 보너스":""}${prize?` · ${prize}등`:""}</strong>`:""}</li>`;
+        }).join("")}</ol>
+      </section>`).join("")||"<p>이 회차에 저장한 조합이 없습니다.</p>";
+  }
+  if(!dialog.open) dialog.showModal();
+  if(scheduled){
+    try{localStorage.setItem(DRAW_POPUP_KEY,announcement);}catch{}
   }
 }
 
@@ -1576,6 +1647,17 @@ document.querySelector(".wheelBackdrop").onclick=closeWheel;
 
 $("backtestBtn").onclick=runBacktest;
 $("rareMode").onchange=e=>{rareMode=e.target.checked;};
+$("openDrawComparison").onclick=()=>updateDrawComparison(true);
+window.addEventListener("lotto-records-updated",()=>updateDrawComparison());
+window.addEventListener("online",()=>loadAutoData());
+window.addEventListener("pageshow",event=>{
+  if(event.persisted) loadAutoData();
+});
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden) return;
+  if(Date.now()-lastDrawCheck>=30000) loadAutoData();
+  else updateDrawComparison();
+});
 
 
 
