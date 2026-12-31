@@ -112,6 +112,8 @@ function syncRankPeriodTabs(){
 function analyze(){
   parse();
   current = filtered();
+  $("grades").classList.toggle("empty",!current.length);
+  $("frequencyRank").classList.toggle("empty",!current.length);
 
   const count = Array(46).fill(0);
   current.forEach(r => r.nums.forEach(n => count[n]++));
@@ -129,7 +131,7 @@ function analyze(){
     <div class="grade">
       <div class="gradeTitle">${i+1}등급</div>
       <div class="gradeNums">
-        ${g.map(n=>`<span class="gradeNum">${n}(${count[n]})</span>`).join(" · ")}
+        ${g.map(n=>`<span class="gradeNum">${n}<small class="gradeCount">(${count[n]})</small></span>`).join(" · ")}
       </div>
     </div>
   `).join("");
@@ -276,11 +278,34 @@ function toggleIncludeNumber(n){
   setIncludeNumbers([...nums,n]);
 }
 function renderIncludePicker(){
-  const selected=new Set(getIncludeNumbers()), excluded=new Set(getExcludeNumbers());
-  $("includeGrid").innerHTML=Array.from({length:45},(_,i)=>i+1).map(n=>`<button type="button" class="includeNum ${selected.has(n)?"selected":""}" data-number="${n}" ${excluded.has(n)?"disabled":""}>${n}</button>`).join("");
-  $("includeGrid").querySelectorAll(".includeNum").forEach(btn=>btn.onclick=()=>toggleIncludeNumber(Number(btn.dataset.number)));
+  renderNumberPicker("includeGrid","includeNum",new Set(getIncludeNumbers()),toggleIncludeNumber,{
+    numbers:new Set(getExcludeNumbers()),label:"제외수로 선택됨"
+  });
 }
 
+function renderNumberPicker(id,buttonClass,selected,toggle,unavailable){
+  const grid=$(id);
+  if(!grid.childElementCount){
+    grid.innerHTML=Array.from({length:45},(_,i)=>{
+      const n=i+1;
+      return `<button type="button" class="${buttonClass}" data-number="${n}">${n}</button>`;
+    }).join("");
+    for(const button of grid.children) button.onclick=()=>toggle(Number(button.dataset.number));
+  }
+  for(const button of grid.children){
+    const n=Number(button.dataset.number);
+    const pressed=selected.has(n);
+    button.classList.toggle("selected",pressed);
+    button.disabled=Boolean(unavailable?.numbers.has(n));
+    if(button.disabled){
+      button.removeAttribute("aria-pressed");
+      button.setAttribute("aria-label",`${n}번, ${unavailable.label}`);
+    }else{
+      button.setAttribute("aria-pressed",String(pressed));
+      button.removeAttribute("aria-label");
+    }
+  }
+}
 function getExcludeNumbers(){
   return [...new Set(
     $("exclude")
@@ -337,30 +362,9 @@ function toggleExcludeNumber(n){
 }
 
 function renderExcludePicker(){
-  const selected = new Set(getExcludeNumbers());
-  const fixed = new Set(getIncludeNumbers());
-
-  $("excludeGrid").innerHTML =
-    Array.from({length:45},(_,i) => i+1)
-      .map(n => `
-        <button
-          type="button"
-          class="excludeNum ${selected.has(n) ? "selected" : ""}"
-          data-number="${n}" ${fixed.has(n) ? "disabled" : ""}>
-          ${n}
-        </button>
-      `)
-      .join("");
-
-  $("excludeGrid")
-    .querySelectorAll(".excludeNum")
-    .forEach(btn => {
-      btn.onclick = () => {
-        toggleExcludeNumber(
-          Number(btn.dataset.number)
-        );
-      };
-    });
+  renderNumberPicker("excludeGrid","excludeNum",new Set(getExcludeNumbers()),toggleExcludeNumber,{
+    numbers:new Set(getIncludeNumbers()),label:"고정수로 선택됨"
+  });
 }
 
 function excludes(){
@@ -785,9 +789,7 @@ function rarityPercentile(s){
  return Math.max(1,Math.min(99,Math.round((cdf[score]??score/100)*100)));
 }
 function renderRarityAnalyzer(){
- const selected=new Set(rarityNumbers);
- $("rarityGrid").innerHTML=Array.from({length:45},(_,i)=>i+1).map(n=>'<button type="button" class="rarityNum '+(selected.has(n)?"selected":"")+'" data-number="'+n+'">'+n+'</button>').join("");
- $("rarityGrid").querySelectorAll(".rarityNum").forEach(btn=>btn.onclick=()=>toggleRarityNumber(Number(btn.dataset.number)));
+ renderNumberPicker("rarityGrid","rarityNum",new Set(rarityNumbers),toggleRarityNumber);
  if(rarityNumbers.length!==6){$("rarityResult").className="rarityResult empty";$("rarityResult").textContent=rarityNumbers.length+"/6 선택 · 번호 6개를 선택하세요.";return;}
  const pct=rarityPercentile(rarityNumbers); $("rarityResult").className="rarityResult";
  $("rarityResult").innerHTML="<span class=\"rarityChosen\">선택번호<br><b>"+rarityNumbers.join(" · ")+"</b></span><strong>희소성 "+pct+"%</strong>";
@@ -1478,8 +1480,10 @@ $("clearBtn").onclick = ()=>{
 
   $("grades").innerHTML =
     "데이터를 입력하고 분석하기를 누르세요.";
+  $("grades").classList.add("empty");
 
   $("frequencyRank").innerHTML="";
+  $("frequencyRank").classList.add("empty");
 
   $("zeroBox").innerHTML="";
 

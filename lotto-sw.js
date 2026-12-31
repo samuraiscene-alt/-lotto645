@@ -1,6 +1,6 @@
-const cacheName = "lotto645-sync-v5";
+const cacheName = "lotto645-sync-v6";
 const resources = [
-  "./", "./style.css?v=20261231-reduction-controls", "./app.js?v=20261231-reduction-controls",
+  "./", "./style.css?v=20261231-number-contrast", "./app.js?v=20261231-number-contrast",
   "./lotto-sync.js?v=4", "./supabase-config.js", "./manifest.json",
   "./lotto_data.json", "./rarity_model.json", "./lotto_analysis_history.json", "./lotto_number_reduction_history.json",
   "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png",
