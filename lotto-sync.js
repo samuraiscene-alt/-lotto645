@@ -372,7 +372,13 @@
     });
     render();
     if (!window.supabase || !config) return;
-    client = window.supabase.createClient(config.url, config.key);
+    const callback = new URLSearchParams(location.search);
+    const fragment = new URLSearchParams(location.hash.slice(1));
+    const signingIn = callback.has("code") || fragment.has("access_token");
+    const callbackError = callback.get("error_code") || fragment.get("error_code");
+    client = window.supabase.createClient(config.url, config.key, {
+      auth: {flowType: "pkce", detectSessionInUrl: true},
+    });
     client.auth.onAuthStateChange((_event, next) => {
       session = next;
       element("lottoSignIn").hidden = !!next;
@@ -382,6 +388,8 @@
         return;
       }
       if (next) schedule(0);
+      else if (callbackError === "otp_expired") status("로그인 링크가 만료되었거나 이미 사용됐습니다. 새 링크를 보내세요.");
+      else if (callbackError || signingIn) status("로그인을 완료하지 못했습니다. 새 링크를 보내고 같은 Safari에서 여세요.");
       else status("로그인 후 Supabase 동기화");
     });
   });
