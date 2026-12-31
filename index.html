@@ -148,10 +148,19 @@
   <button id="lottoBackup" type="button">전체 JSON 백업</button>
   <label for="lottoRestore">JSON 복원</label>
   <input id="lottoRestore" type="file" accept=".json,application/json">
+  <details>
+    <summary>기존 앱 기록 가져오기</summary>
+    <form id="lottoImportLegacy">
+      <label for="lottoLegacyInput">기존 앱에서 복사한 분석자료</label>
+      <textarea id="lottoLegacyInput" rows="4" required></textarea>
+      <button id="lottoLegacySubmit" type="submit">가져오기</button>
+    </form>
+    <p id="lottoLegacyResult" role="status"></p>
+  </details>
 </details>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.3/dist/umd/supabase.js"></script>
 <script defer src="supabase-config.js"></script>
-<script defer src="lotto-sync.js?v=2"></script>
+<script defer src="lotto-sync.js?v=3"></script>
 <script defer src="app.js?v=20261231-sync"></script>
 </body>
 </html>

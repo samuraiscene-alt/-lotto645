@@ -291,6 +291,59 @@
     return /^(new|legacy):[a-f0-9-]{32,64}$/.test(id);
   }
 
+  async function importLegacyCopy(text) {
+    const format = [
+      ["GITHUB_ARCHIVE_JSON", false],
+      ["NUMBER_REDUCTION_HISTORY_JSON", true],
+    ].find(([label]) => text.includes("[" + label + "]") && text.includes("[/" + label + "]"));
+    if (!format) throw Error("기존 앱에서 복사한 분석자료를 붙여넣으세요.");
+    const [label, reduced] = format;
+    const opening = "[" + label + "]";
+    const closing = "[/" + label + "]";
+    const start = text.indexOf(opening) + opening.length;
+    const archive = JSON.parse(text.slice(start, text.indexOf(closing, start)));
+    if (archive.schemaVersion !== 1 || !Array.isArray(archive.records)) throw Error("기존 분석자료 형식을 확인하세요.");
+    const normalized = [];
+    for (const record of archive.records) {
+      if (!draw(record.targetDraw) || !Array.isArray(record.sets)) throw Error("회차 또는 추천 세트 형식이 잘못됐습니다.");
+      if (reduced) {
+        if (record.candidateSavedAt) normalized.push(reduction(record, null));
+        for (const set of record.sets) {
+          if (!validSet(set)) throw Error("번호 줄이기 조합 형식이 잘못됐습니다.");
+          const item = reduction(record, set);
+          if (record.result) {
+            const {sets: results, ...result} = record.result;
+            const matching = results?.find(row => row.savedAt === set.savedAt
+              && row.numbers?.join(",") === set.numbers.join(","));
+            item.archived_result = {...result, sets: matching ? [matching] : []};
+          }
+          normalized.push(item);
+        }
+      } else {
+        const item = recommendation(record, null, methodFor(record));
+        if (!item.sets.length || item.sets.length !== record.sets.length) throw Error("추천 조합 형식이 잘못됐습니다.");
+        normalized.push(item);
+      }
+    }
+    const entries = await Promise.all(normalized.map(async item => {
+      const identity = historicalIdentity(item);
+      return {...item, id: await legacyId(identity)};
+    }));
+    const state = read();
+    const existing = new Set(Object.values(state.records).map(item => JSON.stringify(stable(historicalIdentity(item)))));
+    let imported = 0;
+    for (const item of entries) {
+      const fingerprint = JSON.stringify(stable(historicalIdentity(item)));
+      if (state.deleted[item.id] || existing.has(fingerprint)) continue;
+      state.records[item.id] = item;
+      existing.add(fingerprint);
+      imported++;
+    }
+    write(state);
+    changed();
+    return imported;
+  }
+
   async function restore(file) {
     const backup = JSON.parse(await file.text());
     const state = read();
@@ -330,6 +383,21 @@
     navigator.serviceWorker?.register("./lotto-sw.js").catch(error => console.warn("오프라인 캐시 등록 실패", error.message));
     element("lottoRoundFilter").oninput = render;
     element("lottoBackup").onclick = exportFile;
+    element("lottoImportLegacy").onsubmit = async event => {
+      event.preventDefault();
+      const input = element("lottoLegacyInput");
+      const button = element("lottoLegacySubmit");
+      button.disabled = true;
+      try {
+        const count = await importLegacyCopy(input.value);
+        input.value = "";
+        element("lottoLegacyResult").textContent = count + "건 가져옴 · 중복과 삭제 표시가 있는 기록 제외";
+      } catch (error) {
+        element("lottoLegacyResult").textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    };
     element("lottoRestore").onchange = async event => {
       const file = event.target.files[0];
       if (!file) return;
