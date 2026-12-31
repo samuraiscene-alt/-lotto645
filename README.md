@@ -33,7 +33,9 @@
 
 ### 홈 화면 이메일 인증번호
 
-앱에서 이메일 인증번호를 받으려면 운영 Supabase 프로젝트의 Authentication → Emails에서 **Magic Link**와 **Confirm Sign Up** 메일 본문에 다음을 추가합니다. 기존 링크를 유지하면 링크로 로그인하는 기존 앱도 계속 사용할 수 있습니다.
+기존 계정이 앱에서 로그인 인증번호를 받으려면 운영 Supabase 프로젝트의 Authentication → Emails에서 **Magic link or OTP** 메일 제목이나 본문에 `{{ .Token }}`을 넣습니다. 메일 제목만 편집할 수 있다면 `LOTTO645 로그인 인증번호 {{ .Token }}`으로 설정합니다. 기존 본문의 로그인 링크는 그대로 사용할 수 있습니다.
+
+신규 가입 메일에도 인증번호를 제공하려면 **Confirm Sign Up** 메일 서식에 다음 내용을 추가합니다.
 
 ```html
 <p>홈 화면의 LOTTO 6/45 앱에 아래 인증번호를 입력하세요.</p>
