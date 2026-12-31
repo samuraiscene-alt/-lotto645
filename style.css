@@ -184,7 +184,7 @@
 .recommendAccordionToggle span,.savedInlineToggle span{font-size:19px!important;line-height:1.25;letter-spacing:-.4px;font-weight:850}
 .recommendAccordionToggle b,.savedInlineToggle b{font-size:18px;color:#8e8e93}
 .backtestAccordion>.savedInlineBody{padding:12px 0 0;border-top:1px solid rgba(15,23,42,.07)}
-.utilityPanel>summary{min-height:52px;display:flex;align-items:center;font-size:19px;line-height:1.25;letter-spacing:-.4px;font-weight:850}
+.utilityPanel>summary,.lottoDataPanel>summary{min-height:52px;display:flex;align-items:center;font-size:19px;line-height:1.25;letter-spacing:-.4px;font-weight:850}
 
 .utilityPanel>summary:after{margin-left:auto}
 
@@ -208,15 +208,35 @@
 @keyframes saveSuccessCheck{to{stroke-dashoffset:0}}
 @media(prefers-reduced-motion:reduce){.saveSuccessOverlay,.saveSuccessCircle{transition:none!important}.saveSuccessOverlay.show .saveSuccessCircle path{animation:none;stroke-dashoffset:0}}
 
-.lottoDataPanel {
-  margin: 1rem auto;
-  padding: 1rem;
-  max-width: 48rem;
+.manualDrawForm{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px}
+.manualDrawForm .numberField{grid-column:1/-1}
+.manualDrawForm label,.lottoDataBody label{display:grid;gap:6px;font-size:13px;font-weight:750}
+.manualDrawForm input,.lottoDataBody input{width:100%;min-width:0}
+.manualDrawForm input,.manualDrawForm button,.lottoDataBody button{min-height:44px}
+.manualDrawForm button{padding-inline:20px}
+
+@media(max-width:380px){
+  #sets{grid-template-columns:minmax(0,1fr)}
+  #sets .set{display:grid;grid-template-columns:auto repeat(6,minmax(0,1fr));padding:8px 10px!important}
+  #sets .set .num{width:100%;max-width:32px;height:auto;aspect-ratio:1}
+  #sets .setRarity{position:static!important;grid-column:2/-1;flex-direction:row;align-items:baseline;gap:4px;transform:none;min-width:0;margin-top:3px}
 }
-.lottoDataPanel summary { cursor: pointer; }
-.lottoDataPanel input { max-width: 100%; }
-.lottoDataPanel form, .lottoDataPanel label, .lottoDataPanel details { margin-block: .65rem; }
-.lottoDataPanel details p { overflow-wrap: anywhere; }
+
+.lottoDataPanel{padding:16px}
+.lottoDataPanel summary{cursor:pointer}
+.lottoDataPanel>summary{list-style:none}
+.lottoDataPanel>summary::-webkit-details-marker{display:none}
+.lottoDataPanel>summary::after{content:"›";margin-left:auto;color:#8e8e93;font-size:22px;transform:rotate(90deg)}
+.lottoDataPanel[open]>summary::after{transform:rotate(-90deg)}
+.lottoDataBody,.lottoDataSection,.lottoDataBody form:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.lottoDataBody,.lottoDataSection{border-top:1px solid var(--line);padding-top:12px}
+.lottoDataBody button{justify-self:start;font-size:14px}
+.lottoSyncRow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.lottoSyncRow p{margin:0;min-width:0;color:#475569;font-size:13px;overflow-wrap:anywhere}
+.lottoCopyActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.lottoCopyActions button{width:100%;padding:6px}
+#lottoSavedMethods{display:grid;gap:8px}
+.lottoDataBody details p{overflow-wrap:anywhere}
 
 /* Number picker states stay recognizable in grayscale. */
 :is(.includeNum,.excludeNum,.rarityNum,.reductionNum){position:relative}

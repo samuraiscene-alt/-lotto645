@@ -502,7 +502,7 @@ function reductionRecordDate(record){
   if(/^\d{4}-\d{2}-\d{2}$/.test(record.targetDate||""))return record.targetDate;
   return reductionNextTargetDate(record.baseDraw)||record.savedAt||"";
 }
-function renderReductionSaved(){
+function renderReductionSaved(revealRecord){
   const allButton=$("reductionSaveAllBtn"),box=$("reductionSaved"),title=$("reductionSavedTitle"),list=$("reductionSavedList"),countLabel=$("reductionSavedCount");
   if(!allButton||!box||!title||!list)return;
   const history=getReductionHistory(),targetDraw=reductionState?.baseDraw?reductionState.baseDraw+1:null;
@@ -531,7 +531,7 @@ function renderReductionSaved(){
       const monthSets=monthRecords.reduce((sum,r)=>sum+(r.sets||[]).length,0);
       const weekHtml=monthRecords.map(record=>{
         const sets=record.sets||[],draw=record.targetDraw||"다음",dateText=reductionRecordDate(record),savedDate=reductionSavedDate(record.candidateSavedAt||record.savedAt),pool=(record.candidateNumbers||[]).join(" · ");
-        return `<details class="reductionSavedDraw">
+        return `<details class="reductionSavedDraw" data-draw="${Number(record.targetDraw)||""}">
           <summary><span><b>${draw}회</b><small>${sets.length}개 조합${record.candidateSavedAt?" · 후보군 저장":""}</small></span><em>${dateText}</em></summary>
           <div class="reductionSavedDrawBody">
             ${record.candidateSavedAt?`<div class="reductionCandidateArchive"><b>저장 후보군</b> ${pool||"자료 없음"}<small>저장 ${reductionSavedDate(record.candidateSavedAt)}</small></div>`:""}
@@ -543,6 +543,12 @@ function renderReductionSaved(){
     }).join("");
     return `<details class="reductionYearGroup"><summary><span>${year}년</span><b>${months.size}개월 기록 · ${yearSets}세트</b><i aria-hidden="true">⌄</i></summary><div class="reductionYearBody">${monthHtml}</div></details>`;
   }).join("");
+  if(revealRecord){
+    const draw=String(Number(revealRecord.targetDraw)||"");
+    const card=[...list.querySelectorAll(".reductionSavedDraw")].find(item=>item.dataset.draw===draw);
+    openHistoryPath(card,list);
+    box.open=true;
+  }
   list.querySelectorAll(".reductionDeleteBtn").forEach(del=>del.onclick=()=>{
     const draw=Number(del.dataset.draw),index=Number(del.dataset.index),latest=getReductionHistory(),active=latest.records.find(item=>item.targetDraw===draw);
     if(!active)return;
@@ -551,7 +557,7 @@ function renderReductionSaved(){
     if(!active.sets.length&&!active.candidateSavedAt)latest.records=latest.records.filter(item=>item!==active);
     saveReductionHistory(latest);
     $("reductionSaveInfo").textContent=draw+"회 저장 조합을 삭제했어.";
-    renderReductionSaved();
+    renderReductionSaved(active.sets.length||active.candidateSavedAt?active:null);
   });
 }
 
@@ -571,7 +577,7 @@ function saveReductionCandidateData(){
   history.records.sort((a,b)=>(a.targetDraw||0)-(b.targetDraw||0));
   saveReductionHistory(history);
   $("reductionSaveInfo").textContent=`✓ ${targetDraw||"다음"}회 후보군 전체 자료 저장 완료`;
-  renderReductionSaved();
+  renderReductionSaved(record);
 }
 function saveReductionPick(){
   if(!reductionState||reductionSelected.length!==6)return;
@@ -596,8 +602,7 @@ function saveReductionPick(){
   }
   $("reductionSaveInfo").textContent=`✓ ${targetDraw||"다음"}회 번호 줄이기 1세트 저장 완료`;
   showSaveSuccess();
-  renderReductionSaved();
-  $("reductionSaved").open=true;
+  renderReductionSaved(record);
 }
 function reductionHistoryForExport(){
   return getReductionHistory().records.map(record=>{
@@ -1129,9 +1134,7 @@ function saveGenerated(conditioned){
   updateRecommendationSaveButtons();
   $("saveInfo").textContent=`✓ ${payload.targetDraw||"다음"}회 ${recommendationHistoryLabel(payload)} ${payload.sets.length}세트 저장 완료`;
   showSaveSuccess();
-  autoCheckSaved();
-  $("savedInlineBody").hidden=false;
-  $("savedInlineToggle").classList.add("open");
+  autoCheckSaved(payload);
 }
 
 function parseManualSets(text){
@@ -1165,9 +1168,7 @@ function saveManualSets(){
   try{saveHistory(history);}
   catch{info.textContent="기기 저장 공간을 확인하세요. 번호가 저장되지 않았습니다.";return;}
   info.textContent="✓ "+targetDraw+"회 GPT 번호 "+sets.length+"세트 저장 완료";
-  autoCheckSaved();
-  $("savedInlineBody").hidden=false;
-  $("savedInlineToggle").classList.add("open");
+  autoCheckSaved(payload);
 }
 
 function getSaved(){
@@ -1281,13 +1282,25 @@ async function copyGptAnalysis(){
   }
 }
 
-function autoCheckSaved(){
+function openHistoryPath(card,root){
+  for(let node=card;node&&node!==root;node=node.parentElement){
+    if(node.tagName==="DETAILS") node.open=true;
+  }
+}
+
+function setSavedHistoryOpen(open){
+  $("savedInlineBody").hidden=!open;
+  $("savedInlineToggle").classList.toggle("open",open);
+  $("savedInlineToggle").setAttribute("aria-expanded",String(open));
+}
+
+function autoCheckSaved(revealRecord){
   recoverKnownHistory();
   migrateLegacySaved();
   const history=getHistory().sort((a,b)=>(b.targetDraw||0)-(a.targetDraw||0));
   const box=$("savedInline"),body=$("savedInlineBody");
   if(!box||!body)return;
-  if(!history.length){box.hidden=true;body.hidden=true;return;}
+  if(!history.length){box.hidden=true;setSavedHistoryOpen(false);return;}
   box.hidden=false;
   const completed=history.filter(h=>sourceRows.some(r=>r.draw===h.targetDraw)).length;
   const years=new Map();
@@ -1312,6 +1325,12 @@ function autoCheckSaved(){
   body.innerHTML=`
     <div class="historyOverview"><b>연도별 저장 기록</b><span>누적 ${history.length}건 · 결과 대조 완료 ${completed}건</span></div>
     <div class="historyList">${grouped}</div>`;
+  if(revealRecord){
+    const key=encodeURIComponent(recommendationRecordKey(revealRecord));
+    const row=[...body.querySelectorAll(".historySwipe")].find(item=>item.dataset.record===key);
+    openHistoryPath(row?.querySelector(".historyDraw"),body);
+    setSavedHistoryOpen(true);
+  }
   bindHistorySwipe();
 }
 
@@ -1461,14 +1480,12 @@ $("excludeToggleBtn").onclick = () => {
 $("saveBtn").onclick=()=>saveGenerated(false);
 $("saveConditionedBtn").onclick=()=>saveGenerated(true);
 if($("manualSaveBtn"))$("manualSaveBtn").onclick=saveManualSets;
-$("savedInlineToggle").onclick=()=>{
-  const body=$("savedInlineBody");
-  body.hidden=!body.hidden;
-  $("savedInlineToggle").classList.toggle("open",!body.hidden);
-};
+$("savedInlineToggle").onclick=()=>setSavedHistoryOpen($("savedInlineBody").hidden);
 
-$("checkBtn").onclick =
-  check;
+$("checkForm").onsubmit=event=>{
+  event.preventDefault();
+  check();
+};
 
 $("clearBtn").onclick = ()=>{
 

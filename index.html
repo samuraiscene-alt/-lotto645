@@ -7,7 +7,7 @@
 <title>로또 6/45 분석기</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=20261231-number-contrast">
+<link rel="stylesheet" href="style.css?v=20261231-records-layout">
 </head>
 <body>
 <div class="wrap">
@@ -65,7 +65,7 @@
   </div>
   <details class="manualEntry"><summary>GPT 추천번호 직접 저장</summary><div class="manualEntryBody"><p class="hint">한 줄에 6개씩, 최대 10세트. 앱 추천과 별도 기록으로 저장됩니다.</p><textarea id="manualSets" rows="10" inputmode="numeric" placeholder="1 18 19 22 32 45&#10;5 11 21 30 31 44"></textarea><button type="button" id="manualSaveBtn" class="secondary">다음 회차 GPT 번호 저장</button><p id="manualSaveInfo" class="hint" role="status" aria-live="polite"></p></div></details>
   <div id="savedInline" class="savedInline" hidden>
-    <button type="button" id="savedInlineToggle" class="savedInlineToggle"><span>저장한 추천번호 보기</span><b>⌄</b></button>
+    <button type="button" id="savedInlineToggle" class="savedInlineToggle" aria-expanded="false" aria-controls="savedInlineBody"><span>저장한 추천번호 보기</span><b>⌄</b></button>
     <div id="savedInlineBody" class="savedInlineBody" hidden></div>
     <button type="button" id="gptCopyBtn" class="gptCopyBtn">GPT 분석자료 복사</button>
   </div>
@@ -122,9 +122,55 @@
   <div class="utilityBody">
     <textarea id="data" hidden></textarea>
     <button id="analyzeBtn" hidden>분석하기</button><button id="reloadBtn" hidden>최신 데이터 다시 읽기</button><button id="clearBtn" hidden>초기화</button>
-    <h2>직접 당첨번호 대조</h2>
-    <div class="row"><input class="grow" id="winning" placeholder="당첨번호 6개: 1,7,12,23,34,41"><input id="bonus" type="number" min="1" max="45" placeholder="보너스"><button id="checkBtn">대조</button></div>
+    <form id="checkForm" class="manualDrawForm">
+      <label class="numberField" for="winning">당첨번호 6개
+        <input id="winning" placeholder="1, 7, 12, 23, 34, 41">
+      </label>
+      <label for="bonus">보너스 번호 (선택)
+        <input id="bonus" type="number" inputmode="numeric" min="1" max="45">
+      </label>
+      <button type="submit" id="checkBtn" class="primary">대조</button>
+    </form>
     <div id="checkResult"></div>
+  </div>
+</details>
+
+<details class="panel lottoDataPanel">
+  <summary>데이터 저장 및 동기화</summary>
+  <div class="lottoDataBody">
+    <form id="lottoSignIn">
+      <label for="lottoEmail">로그인 이메일</label>
+      <input id="lottoEmail" type="email" autocomplete="email" required>
+      <button type="submit">로그인 링크 보내기</button>
+    </form>
+    <button id="lottoSignOut" type="button" hidden>로그아웃</button>
+    <div class="lottoSyncRow">
+      <p id="lottoSyncStatus" role="status">기기 저장 사용 중</p>
+      <button id="lottoRetry" type="button">지금 동기화</button>
+    </div>
+    <div class="lottoDataSection">
+      <label for="lottoRoundFilter">조회 회차</label>
+      <input id="lottoRoundFilter" type="number" inputmode="numeric" min="1">
+      <div class="lottoCopyActions">
+        <button id="lottoCopyCurrent" type="button">이번 주 분석자료 복사</button>
+        <button id="lottoCopyRound" type="button">선택 회차 분석자료 복사</button>
+      </div>
+      <div id="lottoSavedMethods"></div>
+    </div>
+    <div class="lottoDataSection">
+      <button id="lottoBackup" type="button">전체 JSON 백업</button>
+      <label for="lottoRestore">JSON 복원</label>
+      <input id="lottoRestore" type="file" accept=".json,application/json">
+      <details>
+        <summary>기존 앱 기록 가져오기</summary>
+        <form id="lottoImportLegacy">
+          <label for="lottoLegacyInput">기존 앱에서 복사한 분석자료</label>
+          <textarea id="lottoLegacyInput" rows="4" required></textarea>
+          <button id="lottoLegacySubmit" type="submit">가져오기</button>
+        </form>
+        <p id="lottoLegacyResult" role="status"></p>
+      </details>
+    </div>
   </div>
 </details>
 
@@ -141,37 +187,9 @@
     <svg viewBox="0 0 100 100" focusable="false"><path d="M27 52 L43 68 L74 34"></path></svg>
   </div>
 </div>
-<details class="lottoDataPanel">
-  <summary>데이터 저장 및 동기화</summary>
-  <form id="lottoSignIn">
-    <label for="lottoEmail">로그인 이메일</label>
-    <input id="lottoEmail" type="email" autocomplete="email" required>
-    <button type="submit">로그인 링크 보내기</button>
-  </form>
-  <button id="lottoSignOut" type="button" hidden>로그아웃</button>
-  <p id="lottoSyncStatus" role="status">기기 저장 사용 중</p>
-  <button id="lottoRetry" type="button">지금 동기화</button>
-  <label for="lottoRoundFilter">조회 회차</label>
-  <input id="lottoRoundFilter" type="number" inputmode="numeric" min="1">
-  <button id="lottoCopyCurrent" type="button">이번 주 분석자료 복사</button>
-  <button id="lottoCopyRound" type="button">선택 회차 분석자료 복사</button>
-  <div id="lottoSavedMethods"></div>
-  <button id="lottoBackup" type="button">전체 JSON 백업</button>
-  <label for="lottoRestore">JSON 복원</label>
-  <input id="lottoRestore" type="file" accept=".json,application/json">
-  <details>
-    <summary>기존 앱 기록 가져오기</summary>
-    <form id="lottoImportLegacy">
-      <label for="lottoLegacyInput">기존 앱에서 복사한 분석자료</label>
-      <textarea id="lottoLegacyInput" rows="4" required></textarea>
-      <button id="lottoLegacySubmit" type="submit">가져오기</button>
-    </form>
-    <p id="lottoLegacyResult" role="status"></p>
-  </details>
-</details>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.3/dist/umd/supabase.js"></script>
 <script defer src="supabase-config.js"></script>
 <script defer src="lotto-sync.js?v=4"></script>
-<script defer src="app.js?v=20261231-number-contrast"></script>
+<script defer src="app.js?v=20261231-records-layout"></script>
 </body>
 </html>
