@@ -278,6 +278,66 @@
     render();
   }
 
+  function bindEmailSignIn() {
+    const requestForm = element("lottoRequestCode");
+    const verifyForm = element("lottoVerifyCode");
+    const emailField = element("lottoEmail");
+    const codeField = element("lottoEmailCode");
+    const sendButton = element("lottoSendCode");
+    const confirmButton = element("lottoConfirmCode");
+    let busy = false;
+
+    async function runAuth(action, pending, failure) {
+      if (busy || session) return;
+      if (!client) { status("온라인에서 앱을 다시 열어 로그인하세요."); return; }
+      busy = true;
+      sendButton.disabled = true;
+      confirmButton.disabled = true;
+      status(pending);
+      try {
+        await action();
+      } catch {
+        if (!session) status(failure);
+      } finally {
+        busy = false;
+        sendButton.disabled = false;
+        confirmButton.disabled = false;
+      }
+    }
+
+    requestForm.onsubmit = event => {
+      event.preventDefault();
+      const email = emailField.value.trim();
+      return runAuth(async () => {
+        const {error} = await client.auth.signInWithOtp({email, options: {
+          emailRedirectTo: location.origin + location.pathname,
+        }});
+        if (error) {
+          status(error.status === 429
+            ? "인증 메일 요청이 많습니다. 잠시 후 다시 시도해 주세요."
+            : "인증 메일을 보내지 못했습니다. 이메일을 확인하고 다시 시도해 주세요.");
+          return;
+        }
+        if (!session) status("메일로 받은 인증번호를 이 화면에 입력해 주세요.");
+      }, "인증 메일을 보내는 중…", "인증 메일을 보내지 못했습니다. 연결을 확인해 주세요.");
+    };
+
+    verifyForm.onsubmit = event => {
+      event.preventDefault();
+      if (!requestForm.reportValidity()) return;
+      const email = emailField.value.trim();
+      const token = codeField.value.trim();
+      return runAuth(async () => {
+        const {error} = await client.auth.verifyOtp({email, token, type: "email"});
+        if (error) {
+          status(error.status === 429
+            ? "인증 시도가 많습니다. 잠시 후 다시 시도해 주세요."
+            : "인증번호를 확인해 주세요. 만료됐으면 새 번호를 받아 주세요.");
+        }
+      }, "인증번호를 확인하는 중…", "로그인할 수 없습니다. 연결을 확인하고 다시 시도해 주세요.");
+    };
+  }
+
   function exportFile() {
     const state = read();
     const legacyKeys = [
@@ -428,16 +488,7 @@
     };
     element("lottoCopyRound").onclick = () => copyRound(recent());
     element("lottoCopyCurrent").onclick = () => copyRound(currentRound);
-    element("lottoSignIn").onsubmit = async event => {
-      event.preventDefault();
-      if (!client) { status("온라인에서 앱을 다시 열어 로그인하세요."); return; }
-      const email = element("lottoEmail").value.trim();
-      if (!element("lottoSignIn").reportValidity()) return;
-      const {error} = await client.auth.signInWithOtp({email, options: {
-        emailRedirectTo: location.origin + location.pathname,
-      }});
-      status(error ? "로그인 링크 발송 실패 · 이메일을 확인하세요." : "이메일로 받은 로그인 링크를 여세요.");
-    };
+    bindEmailSignIn();
     element("lottoSignOut").onclick = async () => {
       if (client) await client.auth.signOut({scope: "local"});
     };
@@ -453,19 +504,20 @@
     const signingIn = callback.has("code") || fragment.has("access_token");
     const callbackError = callback.get("error_code") || fragment.get("error_code");
     client = window.supabase.createClient(config.url, config.key, {
-      auth: {flowType: "pkce", detectSessionInUrl: true},
+      auth: {flowType: "pkce", detectSessionInUrl: true, persistSession: true, autoRefreshToken: true},
     });
     client.auth.onAuthStateChange((_event, next) => {
       session = next;
       element("lottoSignIn").hidden = !!next;
       element("lottoSignOut").hidden = !next;
+      if (next) element("lottoEmailCode").value = "";
       if (next && read().owner && read().owner !== next.user.id) {
         status("이 기기에 이미 연결된 계정으로 로그인하세요.");
         return;
       }
       if (next) schedule(0);
-      else if (callbackError === "otp_expired") status("로그인 링크가 만료되었거나 이미 사용됐습니다. 새 링크를 보내세요.");
-      else if (callbackError || signingIn) status("로그인을 완료하지 못했습니다. 새 링크를 보내고 같은 Safari에서 여세요.");
+      else if (callbackError === "otp_expired") status("로그인 링크가 만료되었거나 이미 사용됐습니다. 새 인증번호를 받아 주세요.");
+      else if (callbackError || signingIn) status("링크 인증을 완료하지 못했습니다. 이메일 인증번호로 로그인해 주세요.");
       else status("로그인 후 Supabase 동기화");
     });
   });

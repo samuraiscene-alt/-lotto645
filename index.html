@@ -7,14 +7,14 @@
 <title>로또 6/45 분석기</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=20261231-records-layout">
+<link rel="stylesheet" href="style.css?v=20261231-email-code">
 </head>
 <body>
 <div class="wrap">
 <header class="appHeader">
   <div class="brandMark">6/45</div>
   <div class="brandText"><h1>로또 6/45</h1></div>
-  <span class="appVersion" aria-label="앱 버전 1.2.0">v1.2.0</span>
+  <span class="appVersion" aria-label="앱 버전 1.2.1">v1.2.1</span>
 </header>
 
 <section class="latest panel">
@@ -138,11 +138,19 @@
 <details class="panel lottoDataPanel">
   <summary>데이터 저장 및 동기화</summary>
   <div class="lottoDataBody">
-    <form id="lottoSignIn">
-      <label for="lottoEmail">로그인 이메일</label>
-      <input id="lottoEmail" type="email" autocomplete="email" required>
-      <button type="submit">로그인 링크 보내기</button>
-    </form>
+    <div id="lottoSignIn" class="lottoSignIn">
+      <form id="lottoRequestCode">
+        <label for="lottoEmail">로그인 이메일</label>
+        <input id="lottoEmail" type="email" autocomplete="email" required>
+        <button id="lottoSendCode" type="submit">인증번호 받기</button>
+      </form>
+      <form id="lottoVerifyCode">
+        <label for="lottoEmailCode">이메일 인증번호</label>
+        <input id="lottoEmailCode" type="text" autocomplete="one-time-code" inputmode="numeric"
+          pattern="[0-9]{6,10}" maxlength="10" required>
+        <button id="lottoConfirmCode" class="primary" type="submit">로그인</button>
+      </form>
+    </div>
     <button id="lottoSignOut" type="button" hidden>로그아웃</button>
     <div class="lottoSyncRow">
       <p id="lottoSyncStatus" role="status">기기 저장 사용 중</p>
@@ -189,7 +197,7 @@
 </div>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.3/dist/umd/supabase.js"></script>
 <script defer src="supabase-config.js"></script>
-<script defer src="lotto-sync.js?v=4"></script>
+<script defer src="lotto-sync.js?v=5"></script>
 <script defer src="app.js?v=20261231-records-layout"></script>
 </body>
 </html>

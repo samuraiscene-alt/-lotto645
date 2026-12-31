@@ -228,9 +228,10 @@
 .lottoDataPanel>summary::-webkit-details-marker{display:none}
 .lottoDataPanel>summary::after{content:"›";margin-left:auto;color:#8e8e93;font-size:22px;transform:rotate(90deg)}
 .lottoDataPanel[open]>summary::after{transform:rotate(-90deg)}
-.lottoDataBody,.lottoDataSection,.lottoDataBody form:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.lottoDataBody,.lottoDataSection,.lottoSignIn:not([hidden]),.lottoDataBody form:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .lottoDataBody,.lottoDataSection{border-top:1px solid var(--line);padding-top:12px}
 .lottoDataBody button{justify-self:start;font-size:14px}
+.lottoSignIn button:disabled{opacity:.5}
 .lottoSyncRow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .lottoSyncRow p{margin:0;min-width:0;color:#475569;font-size:13px;overflow-wrap:anywhere}
 .lottoCopyActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
