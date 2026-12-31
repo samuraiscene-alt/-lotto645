@@ -1,3 +1,4 @@
+import argparse
 import json
 from pathlib import Path
 from datetime import datetime
@@ -58,11 +59,21 @@ def validate_detail_payload(data, draw):
         items = data.get("data", {}).get("list", [])
         if not isinstance(items, list):
             raise ValueError("상세 결과 목록 형식이 올바르지 않습니다.")
-        found = any(int(item.get("ltEpsd", 0)) == draw for item in items)
+        item = next((item for item in items if int(item.get("ltEpsd", 0)) == draw), None)
+        if item is None:
+            raise ValueError(f"{draw}회 데이터를 상세 응답에서 찾지 못했습니다.")
+        extract_winning_numbers(item)
     except (AttributeError, TypeError, ValueError) as exc:
         raise ValueError(f"{draw}회 상세 응답 구조가 올바르지 않습니다: {exc}") from exc
-    if not found:
-        raise ValueError(f"{draw}회 데이터를 상세 응답에서 찾지 못했습니다.")
+
+
+def extract_winning_numbers(item):
+    numbers = [int(item[f"tm{i}WnNo"]) for i in range(1, 7)]
+    bonus = int(item["bnsWnNo"])
+    results = [*numbers, bonus]
+    if len(set(results)) != 7 or any(number < 1 or number > 45 for number in results):
+        raise ValueError("유효한 당첨 본번호 6개와 보너스 번호가 아직 없습니다.")
+    return numbers, bonus
 
 
 def validate_history_payload(data):
@@ -98,11 +109,12 @@ def fetch_draw(draw):
     item = next((x for x in items if int(x["ltEpsd"]) == draw), None)
     if not item:
         raise RuntimeError(f"{draw}회 데이터를 찾지 못했습니다.")
+    numbers, bonus = extract_winning_numbers(item)
     return {
         "draw": draw,
         "date": parse_date(item.get("ltRflYmd")),
-        "nums": [int(item[f"tm{i}WnNo"]) for i in range(1,7)],
-        "bonus": int(item["bnsWnNo"]),
+        "nums": numbers,
+        "bonus": bonus,
     }
 
 def solve_linear(a, b):
@@ -181,7 +193,7 @@ def write_rarity_model(latest):
     print(f"희소성 모델 재학습: {len(samples)}회 / {model['trained_through_draw']}회까지")
     print(f"희소성 기준표 생성 완료: {total:,}개 조합")
 
-def main():
+def update_draws():
     existing = []
     if DATA_FILE.exists():
         existing = json.loads(DATA_FILE.read_text(encoding="utf-8"))
@@ -219,7 +231,27 @@ def main():
     else:
         print(f"변경 없음: 최신 {latest}회 / {len(wanted)}회분")
 
-    write_rarity_model(latest)
+    return latest
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--draws-only", action="store_true")
+    mode.add_argument("--rarity-only", action="store_true")
+    args = parser.parse_args()
+    if args.rarity_only:
+        latest = max(row["draw"] for row in json.loads(DATA_FILE.read_text(encoding="utf-8")))
+        if RARITY_FILE.exists():
+            existing = json.loads(RARITY_FILE.read_text(encoding="utf-8"))
+            if existing.get("trained_through_draw", 0) >= latest:
+                print(f"희소성 모델 변경 없음: {latest}회까지 반영됨")
+                return
+        write_rarity_model(latest)
+    else:
+        latest = update_draws()
+        if not args.draws_only:
+            write_rarity_model(latest)
 
 if __name__ == "__main__":
     main()

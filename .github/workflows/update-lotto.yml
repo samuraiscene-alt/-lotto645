@@ -2,10 +2,8 @@ name: Lotto data auto update
 
 on:
   schedule:
-    # 한국시간 매주 토요일 21:10 (UTC 12:10) - 추첨 후 결과 반영
-    - cron: "10 12 * * 6"
-    # GitHub 일정 지연 또는 당첨 결과 반영 지연 시 재확인
-    - cron: "40 12 * * 6"
+    # 한국시간 토요일 21:10부터 공식 결과를 확인하고 지연 시 재시도
+    - cron: "10,25,40,55 12 * * 6"
   workflow_dispatch:
   push:
     branches: [feat/supabase-data-sync]
@@ -16,6 +14,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: lotto-draw-update-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   update:
@@ -37,28 +39,42 @@ jobs:
       - name: Install requests
         run: pip install requests
 
-      - name: Update weekly lotto data
-        run: python update_lotto.py
+      - name: Fetch official winning numbers
+        run: python update_lotto.py --draws-only
 
-      - name: Commit if changed
+      - name: Publish winning numbers
         run: |
-          git add lotto_data.json rarity_model.json
+          git add lotto_data.json
 
           if git diff --cached --quiet; then
-            echo "No data/model changes."
+            echo "No new winning numbers."
             exit 0
           fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git commit -m "Auto update lotto data and rarity model"
+          git commit -m "Auto update lotto winning numbers"
+          git pull --rebase origin main
           git push
 
       - name: Sync winning numbers to Supabase
         env:
           LOTTO_SUPABASE_URL: https://qmoqzqfumxmifmffripo.supabase.co
         run: python sync_lotto_draws.py
+
+      - name: Update rarity model
+        run: |
+          python update_lotto.py --rarity-only
+          git add rarity_model.json
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Auto update lotto rarity model"
+          git pull --rebase origin main
+          git push
 
 
   verify-sync:

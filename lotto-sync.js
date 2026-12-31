@@ -164,6 +164,7 @@
 
   function changed() {
     render();
+    window.dispatchEvent(new Event("lotto-records-updated"));
     if (session) schedule(0);
     else status("기기에 저장됨 · 로그인 후 동기화");
   }
@@ -228,6 +229,7 @@
         || Object.keys(current.deleted).some(id => !state.deleted[id] && !deleted.has(id));
       write(current);
       render();
+      window.dispatchEvent(new Event("lotto-records-updated"));
       retryDelay = 5000;
       status("동기화 완료");
       if (pending) schedule(0);
@@ -276,6 +278,34 @@
     const field = element("lottoRoundFilter");
     if (field && !field.value && next) field.value = next;
     render();
+  }
+
+  function savedSetsForDraw(targetDraw) {
+    const state = read();
+    const records = active(state).filter(record => record.target_draw === targetDraw);
+    if (!state.migrated) {
+      const legacy = getHistory()
+        .filter(item => item.targetDraw === targetDraw && !item.syncId)
+        .map(item => recommendation(item, null, methodFor(item), null));
+      for (const record of getReductionHistory().records) {
+        if (record.targetDraw !== targetDraw) continue;
+        for (const set of record.sets || []) {
+          if (!set.syncId) legacy.push(reduction(record, set, null));
+        }
+      }
+      const keys = new Set(records.map(record => JSON.stringify(historicalIdentity(record))));
+      for (const record of legacy) {
+        const key = JSON.stringify(historicalIdentity(record));
+        if (!keys.has(key)) records.push(record);
+        keys.add(key);
+      }
+    }
+    return Object.entries(methods).map(([method, label]) => ({
+      label,
+      sets: records.filter(row => row.method === method)
+        .sort((a, b) => (a.saved_at || "").localeCompare(b.saved_at || ""))
+        .flatMap(row => row.sets.filter(validSet).map(set => set.numbers)),
+    })).filter(group => group.sets.length);
   }
 
   function bindEmailSignIn() {
@@ -437,7 +467,7 @@
   window.lottoData = {
     saveRecommendation: (item, snapshot, persist) => add(recommendation(item, snapshot, methodFor(item)), persist),
     saveReduction: (record, set, persist) => add(reduction(record, set), persist),
-    remove, setRound,
+    remove, setRound, savedSetsForDraw,
     removeRecommendation: item => item?.syncId
       ? remove([item.syncId])
       : removeLegacy(item && recommendation(item, null, methodFor(item))),
