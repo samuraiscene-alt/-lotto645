@@ -40,10 +40,18 @@
     return "legacy:" + Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("");
   }
 
-  function add(record) {
+  function add(record, persist) {
+    const previous = localStorage.getItem(storageKey);
     const state = read();
     state.records[record.id] = record;
     write(state);
+    try {
+      persist?.(record.id);
+    } catch (error) {
+      if (previous === null) localStorage.removeItem(storageKey);
+      else localStorage.setItem(storageKey, previous);
+      throw error;
+    }
     changed();
     return record.id;
   }
@@ -118,7 +126,7 @@
       archiveRecords("./lotto_number_reduction_history.json"),
     ]);
     for (const item of [...archived, ...history, ...(latest ? [latest] : [])]) {
-      if (item.syncId || deleted.has(item.targetDraw + ":" + (item.source === "gpt" ? "gpt" : "app"))) continue;
+      if (item.syncId || isRecommendationDeleted(item,deleted)) continue;
       const normalized = recommendation(item, null, methodFor(item));
       delete normalized.id;
       const id = await legacyId(historicalIdentity(normalized));
@@ -367,8 +375,8 @@
   }
 
   window.lottoData = {
-    saveRecommendation: (item, snapshot) => add(recommendation(item, snapshot, methodFor(item))),
-    saveReduction: (record, set) => add(reduction(record, set)),
+    saveRecommendation: (item, snapshot, persist) => add(recommendation(item, snapshot, methodFor(item)), persist),
+    saveReduction: (record, set, persist) => add(reduction(record, set), persist),
     remove, setRound,
     removeRecommendation: item => item?.syncId
       ? remove([item.syncId])

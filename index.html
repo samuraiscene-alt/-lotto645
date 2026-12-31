@@ -7,14 +7,14 @@
 <title>로또 6/45 분석기</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=20261231-sync">
+<link rel="stylesheet" href="style.css?v=20261231-records-layout">
 </head>
 <body>
 <div class="wrap">
 <header class="appHeader">
   <div class="brandMark">6/45</div>
   <div class="brandText"><h1>로또 6/45</h1></div>
-  <span class="appVersion" aria-label="앱 버전 1.1.0">v1.1.0</span>
+  <span class="appVersion" aria-label="앱 버전 1.2.0">v1.2.0</span>
 </header>
 
 <section class="latest panel">
@@ -57,11 +57,15 @@
   <div class="recommendActions recommendControls"><button class="primary" id="generateBtn">추천번호 만들기</button><button type="button" class="wheelSelect countWheel" id="setCountWheelBtn" data-wheel="count"><span>10세트</span><b>⌃⌄</b></button><select id="setCount" hidden><option>5</option><option selected>10</option><option>20</option></select><button class="secondary includeToggleBtn" id="includeToggleBtn" type="button"><span id="includeCount">고정수 0개</span></button><button class="secondary excludeToggleBtn" id="excludeToggleBtn" type="button"><span id="excludeCount">제외수 0개</span></button></div>
   <div id="includePicker" class="includePicker" hidden><div class="includePickerTitle">우선 추천할 고정수 후보를 선택하세요</div><div id="includeGrid" class="includeGrid"></div><div id="includeSelected" class="includeSelected">선택된 고정수 없음</div></div>
   <div id="excludePicker" class="excludePicker" hidden><div class="excludePickerTitle">제외할 번호를 선택하세요 <span>(최대 39개)</span></div><div id="excludeGrid" class="excludeGrid"></div><div id="excludeSelected" class="excludeSelected">선택된 번호 없음 · 최대 39개</div></div>
-  <div class="saveRow"><button id="saveBtn" disabled>이번 주 추천번호 저장</button><span id="saveInfo" class="hint"></span></div>
   <div id="sets" class="sets"></div>
+  <div class="saveRow">
+    <button type="button" class="primary" id="saveBtn" disabled>종합 추천 번호 저장</button>
+    <button type="button" class="primary" id="saveConditionedBtn" disabled>고정수·제외수 번호 저장</button>
+    <span id="saveInfo" class="hint" role="status"></span>
+  </div>
   <details class="manualEntry"><summary>GPT 추천번호 직접 저장</summary><div class="manualEntryBody"><p class="hint">한 줄에 6개씩, 최대 10세트. 앱 추천과 별도 기록으로 저장됩니다.</p><textarea id="manualSets" rows="10" inputmode="numeric" placeholder="1 18 19 22 32 45&#10;5 11 21 30 31 44"></textarea><button type="button" id="manualSaveBtn" class="secondary">다음 회차 GPT 번호 저장</button><p id="manualSaveInfo" class="hint" role="status" aria-live="polite"></p></div></details>
   <div id="savedInline" class="savedInline" hidden>
-    <button type="button" id="savedInlineToggle" class="savedInlineToggle"><span>저장한 추천번호 보기</span><b>⌄</b></button>
+    <button type="button" id="savedInlineToggle" class="savedInlineToggle" aria-expanded="false" aria-controls="savedInlineBody"><span>저장한 추천번호 보기</span><b>⌄</b></button>
     <div id="savedInlineBody" class="savedInlineBody" hidden></div>
     <button type="button" id="gptCopyBtn" class="gptCopyBtn">GPT 분석자료 복사</button>
   </div>
@@ -73,17 +77,24 @@
     <button type="button" id="reductionToggle" class="savedInlineToggle" aria-expanded="false" aria-controls="reductionBody"><span>번호 줄이기</span><b>⌄</b></button>
     <div id="reductionBody" class="savedInlineBody" hidden>
       <div id="reductionSummary" class="reductionSummary">당첨 데이터를 불러오는 중입니다.</div>
-      <div id="reductionGrid" class="reductionGrid" role="group" aria-label="후보군에서 번호 선택"></div>
-      <div id="reductionSelection" class="reductionSelection">후보 번호를 선택하세요. 0/6</div>
-      <div class="reductionActions">
-        <button type="button" class="secondary" id="reductionClearBtn">선택 초기화</button>
-        <button type="button" class="secondary" id="reductionSaveAllBtn" disabled>후보군 전체 저장</button>
-        <button type="button" class="secondary" id="reductionHalfBtn">내 선택 + 자동 완성</button>
-        <button type="button" class="primary" id="reductionAutoBtn">후보군에서 자동 6개</button>
+      <div class="reductionChooser">
+        <div class="reductionToolbar">
+          <div class="reductionSelection" role="status">
+            <strong id="reductionSelectionCount">선택 0/6</strong>
+            <span id="reductionSelection">후보에서 6개 선택</span>
+          </div>
+          <div class="reductionActions">
+            <button type="button" class="secondary" id="reductionClearBtn" disabled>선택 초기화</button>
+            <button type="button" class="secondary" id="reductionHalfBtn" disabled>남은 번호 채우기</button>
+            <button type="button" class="secondary" id="reductionAutoBtn" disabled>자동으로 6개</button>
+          </div>
+          <button type="button" class="primary reductionPickSaveBtn" id="reductionPickSaveBtn" disabled>번호 줄이기 번호 저장</button>
+          <p id="reductionSaveInfo" class="hint reductionSaveInfo" role="status"></p>
+        </div>
+        <div id="reductionGrid" class="reductionGrid" role="group" aria-label="후보군에서 번호 선택"></div>
       </div>
-      <button type="button" class="primary reductionPickSaveBtn" id="reductionPickSaveBtn" disabled>현재 6개 조합 저장</button>
+      <button type="button" class="secondary reductionCandidateSaveBtn" id="reductionSaveAllBtn" disabled>후보군 분석자료 저장</button>
       <details id="reductionSaved" class="reductionSaved" hidden><summary><span>저장한 번호 추리기 보기</span><b id="reductionSavedCount">0세트</b><i aria-hidden="true">⌄</i></summary><div class="reductionHistoryBody"><div id="reductionSavedTitle" class="reductionSavedTitle"></div><div id="reductionSavedList" class="reductionSavedList"></div></div></details>
-      <p id="reductionSaveInfo" class="hint reductionSaveInfo" role="status" aria-live="polite"></p>
       <button type="button" class="gptCopyBtn" id="reductionCopyBtn">GPT 분석자료 복사</button>
     </div>
   </div>
@@ -111,9 +122,55 @@
   <div class="utilityBody">
     <textarea id="data" hidden></textarea>
     <button id="analyzeBtn" hidden>분석하기</button><button id="reloadBtn" hidden>최신 데이터 다시 읽기</button><button id="clearBtn" hidden>초기화</button>
-    <h2>직접 당첨번호 대조</h2>
-    <div class="row"><input class="grow" id="winning" placeholder="당첨번호 6개: 1,7,12,23,34,41"><input id="bonus" type="number" min="1" max="45" placeholder="보너스"><button id="checkBtn">대조</button></div>
+    <form id="checkForm" class="manualDrawForm">
+      <label class="numberField" for="winning">당첨번호 6개
+        <input id="winning" placeholder="1, 7, 12, 23, 34, 41">
+      </label>
+      <label for="bonus">보너스 번호 (선택)
+        <input id="bonus" type="number" inputmode="numeric" min="1" max="45">
+      </label>
+      <button type="submit" id="checkBtn" class="primary">대조</button>
+    </form>
     <div id="checkResult"></div>
+  </div>
+</details>
+
+<details class="panel lottoDataPanel">
+  <summary>데이터 저장 및 동기화</summary>
+  <div class="lottoDataBody">
+    <form id="lottoSignIn">
+      <label for="lottoEmail">로그인 이메일</label>
+      <input id="lottoEmail" type="email" autocomplete="email" required>
+      <button type="submit">로그인 링크 보내기</button>
+    </form>
+    <button id="lottoSignOut" type="button" hidden>로그아웃</button>
+    <div class="lottoSyncRow">
+      <p id="lottoSyncStatus" role="status">기기 저장 사용 중</p>
+      <button id="lottoRetry" type="button">지금 동기화</button>
+    </div>
+    <div class="lottoDataSection">
+      <label for="lottoRoundFilter">조회 회차</label>
+      <input id="lottoRoundFilter" type="number" inputmode="numeric" min="1">
+      <div class="lottoCopyActions">
+        <button id="lottoCopyCurrent" type="button">이번 주 분석자료 복사</button>
+        <button id="lottoCopyRound" type="button">선택 회차 분석자료 복사</button>
+      </div>
+      <div id="lottoSavedMethods"></div>
+    </div>
+    <div class="lottoDataSection">
+      <button id="lottoBackup" type="button">전체 JSON 백업</button>
+      <label for="lottoRestore">JSON 복원</label>
+      <input id="lottoRestore" type="file" accept=".json,application/json">
+      <details>
+        <summary>기존 앱 기록 가져오기</summary>
+        <form id="lottoImportLegacy">
+          <label for="lottoLegacyInput">기존 앱에서 복사한 분석자료</label>
+          <textarea id="lottoLegacyInput" rows="4" required></textarea>
+          <button id="lottoLegacySubmit" type="submit">가져오기</button>
+        </form>
+        <p id="lottoLegacyResult" role="status"></p>
+      </details>
+    </div>
   </div>
 </details>
 
@@ -130,37 +187,9 @@
     <svg viewBox="0 0 100 100" focusable="false"><path d="M27 52 L43 68 L74 34"></path></svg>
   </div>
 </div>
-<details class="lottoDataPanel">
-  <summary>데이터 저장 및 동기화</summary>
-  <form id="lottoSignIn">
-    <label for="lottoEmail">로그인 이메일</label>
-    <input id="lottoEmail" type="email" autocomplete="email" required>
-    <button type="submit">로그인 링크 보내기</button>
-  </form>
-  <button id="lottoSignOut" type="button" hidden>로그아웃</button>
-  <p id="lottoSyncStatus" role="status">기기 저장 사용 중</p>
-  <button id="lottoRetry" type="button">지금 동기화</button>
-  <label for="lottoRoundFilter">조회 회차</label>
-  <input id="lottoRoundFilter" type="number" inputmode="numeric" min="1">
-  <button id="lottoCopyCurrent" type="button">이번 주 분석자료 복사</button>
-  <button id="lottoCopyRound" type="button">선택 회차 분석자료 복사</button>
-  <div id="lottoSavedMethods"></div>
-  <button id="lottoBackup" type="button">전체 JSON 백업</button>
-  <label for="lottoRestore">JSON 복원</label>
-  <input id="lottoRestore" type="file" accept=".json,application/json">
-  <details>
-    <summary>기존 앱 기록 가져오기</summary>
-    <form id="lottoImportLegacy">
-      <label for="lottoLegacyInput">기존 앱에서 복사한 분석자료</label>
-      <textarea id="lottoLegacyInput" rows="4" required></textarea>
-      <button id="lottoLegacySubmit" type="submit">가져오기</button>
-    </form>
-    <p id="lottoLegacyResult" role="status"></p>
-  </details>
-</details>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.3/dist/umd/supabase.js"></script>
 <script defer src="supabase-config.js"></script>
-<script defer src="lotto-sync.js?v=3"></script>
-<script defer src="app.js?v=20261231-sync"></script>
+<script defer src="lotto-sync.js?v=4"></script>
+<script defer src="app.js?v=20261231-records-layout"></script>
 </body>
 </html>
