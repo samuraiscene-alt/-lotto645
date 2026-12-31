@@ -88,13 +88,16 @@
 .reductionNum.selected{background:#0a84ff;color:#fff;border-color:#0a84ff;box-shadow:0 4px 10px rgba(10,132,255,.25)}
 .reductionNum.selected small{color:rgba(255,255,255,.85)}
 .reductionNum.ineligible{opacity:.3;background:#f2f2f7}
-.reductionSelection{margin:12px 0;padding:12px;border-radius:12px;background:#f7f8fa;font-size:13px;font-weight:800;line-height:1.45}
-.reductionActions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.reductionActions button{min-height:46px;font-size:12px}
+.reductionChooser{margin-top:10px}
+.reductionToolbar{position:sticky;top:calc(env(safe-area-inset-top) + 8px);z-index:2;margin-bottom:12px;padding:8px;border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:0 5px 14px rgba(31,41,55,.12)}
+.reductionSelection{display:flex;align-items:center;gap:8px;min-height:32px;padding:2px 4px 6px;font-size:14px;line-height:1.3}
+.reductionSelection strong{flex:none;font-variant-numeric:tabular-nums}
+.reductionSelection span{font-weight:750}
+.reductionActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.reductionActions button{min-height:44px;padding:6px 4px;font-size:12px;line-height:1.25}
 .reductionActions button:disabled{opacity:.4}
-.reductionActions #reductionClearBtn{grid-column:1/-1}
 .reductionFootnote{margin-top:9px;line-height:1.5}
-@media(max-width:390px){.reductionGrid{gap:5px}.reductionNum b{font-size:14px}.reductionNum small{font-size:7px}.reductionActions button{padding:10px 7px;font-size:11px}}
+@media(max-width:390px){.reductionGrid{gap:5px}.reductionNum b{font-size:14px}.reductionNum small{font-size:7px}}
 
 .reductionSummary small{display:block;margin-top:5px;color:#526277;font-size:10px;font-weight:700;line-height:1.45}.reductionIntro{line-height:1.5;margin:0 0 10px}
 
@@ -103,14 +106,13 @@
 .reductionGradeRow{display:grid;grid-template-columns:68px minmax(0,1fr);gap:8px;align-items:stretch}
 .reductionGradeLabel{display:flex;align-items:center;justify-content:center;min-height:40px;padding:7px 4px;border-radius:12px;background:#eaf4ff;color:#0a84ff;font-size:11px;font-weight:850;text-align:center;line-height:1.2}
 .reductionGradeNumbers{display:flex;flex-wrap:wrap;align-content:flex-start;align-items:flex-start;gap:6px;min-width:0}
-.reductionGradeNumbers .reductionNum{flex:0 0 38px;width:38px;height:38px;aspect-ratio:auto}
+.reductionGradeNumbers .reductionNum{flex:0 0 44px;width:44px;height:44px;aspect-ratio:auto;scroll-margin-top:calc(env(safe-area-inset-top) + 11rem)}
 .reductionGradeNumbers .reductionNum b{font-size:14px}
 .reductionGradeNumbers .reductionNum small{font-size:8px}
 .reductionGradeNumbers .reductionNum.ineligible{opacity:.32}
 @media(max-width:390px){
   .reductionGradeRow{grid-template-columns:62px minmax(0,1fr);gap:6px}
   .reductionGradeNumbers{gap:5px}
-  .reductionGradeNumbers .reductionNum{flex-basis:36px;width:36px;height:36px}
   .reductionGradeNumbers .reductionNum b{font-size:13px}
   .reductionGradeNumbers .reductionNum small{font-size:7px}
 }
@@ -120,9 +122,9 @@
 
 .rarityPanel{padding:0}.rarityPanel>.savedInline{margin:0;border:0;background:transparent}.rarityPanel .savedInlineToggle{font-size:19px;font-weight:800;padding:16px 18px}.rarityPanel .savedInlineBody{padding:8px 16px 14px}
 
-.reductionActions #reductionClearBtn,.reductionActions #reductionSaveAllBtn{grid-column:auto}.reductionSaved{margin-top:10px;padding:10px 12px;border-radius:13px;background:#f7f8fa}.reductionSavedTitle{font-size:12px;font-weight:800;color:#6b7280;margin-bottom:6px}.reductionSavedList{display:grid;gap:6px}.reductionSavedRow{display:grid;grid-template-columns:25px minmax(0,1fr) auto;align-items:center;gap:6px;padding:8px 9px;border-radius:10px;background:#fff;font-size:12px;font-weight:800}.reductionSavedRow span{min-width:0}.reductionDeleteBtn{padding:6px 9px;font-size:11px;background:#fff0f0;color:#d93025;border-color:#f4cccc}.reductionSaveInfo{min-height:0;margin:5px 2px 0}.reductionSaveInfo:empty{display:none}
+.reductionSaved{margin-top:10px;padding:10px 12px;border-radius:13px;background:#f7f8fa}.reductionSavedTitle{font-size:12px;font-weight:800;color:#6b7280;margin-bottom:6px}.reductionSavedList{display:grid;gap:6px}.reductionSavedRow{display:grid;grid-template-columns:25px minmax(0,1fr) auto;align-items:center;gap:6px;padding:8px 9px;border-radius:10px;background:#fff;font-size:12px;font-weight:800}.reductionSavedRow span{min-width:0}.reductionDeleteBtn{padding:6px 9px;font-size:11px;background:#fff0f0;color:#d93025;border-color:#f4cccc}.reductionSaveInfo{min-height:0;margin:5px 2px 0}.reductionSaveInfo:empty{display:none}
 
-.reductionPickSaveBtn{width:100%;margin-top:8px}
+.reductionPickSaveBtn{width:100%;min-height:44px;margin-top:6px}
 .reductionPickSaveBtn:disabled,.reductionCandidateSaveBtn:disabled{opacity:.4}
 .reductionCandidateSaveBtn{min-height:44px;margin-top:8px}
 .recommendPanel .saveRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -153,7 +155,7 @@
 
 
 /* Separate number reduction from the recommendation feature card. */
-.reductionPanel{padding:0;overflow:hidden}.reductionPanel>#reductionAccordion{margin:0;border:0;border-radius:22px;background:transparent}.reductionPanel #reductionToggle{padding:16px 18px}.reductionPanel #reductionBody{padding:14px 16px 16px;border-top:1px solid rgba(124,58,237,.12)}
+.reductionPanel{padding:0}.reductionPanel>#reductionAccordion{margin:0;border:0;border-radius:22px;overflow:visible;background:transparent}.reductionPanel #reductionToggle{padding:16px 18px}.reductionPanel #reductionBody{padding:14px 16px 16px;border-top:1px solid rgba(124,58,237,.12)}
 
 
 /* Recommendation card opens on demand, keeping its set-count selector available. */

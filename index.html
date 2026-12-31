@@ -7,7 +7,7 @@
 <title>로또 6/45 분석기</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=20261231-save-methods">
+<link rel="stylesheet" href="style.css?v=20261231-reduction-controls">
 </head>
 <body>
 <div class="wrap">
@@ -77,15 +77,22 @@
     <button type="button" id="reductionToggle" class="savedInlineToggle" aria-expanded="false" aria-controls="reductionBody"><span>번호 줄이기</span><b>⌄</b></button>
     <div id="reductionBody" class="savedInlineBody" hidden>
       <div id="reductionSummary" class="reductionSummary">당첨 데이터를 불러오는 중입니다.</div>
-      <div id="reductionGrid" class="reductionGrid" role="group" aria-label="후보군에서 번호 선택"></div>
-      <div id="reductionSelection" class="reductionSelection">후보 번호를 선택하세요. 0/6</div>
-      <div class="reductionActions">
-        <button type="button" class="secondary" id="reductionClearBtn">선택 초기화</button>
-        <button type="button" class="secondary" id="reductionHalfBtn">내 선택 + 자동 완성</button>
-        <button type="button" class="primary" id="reductionAutoBtn">후보군에서 자동 6개</button>
+      <div class="reductionChooser">
+        <div class="reductionToolbar">
+          <div class="reductionSelection" role="status">
+            <strong id="reductionSelectionCount">선택 0/6</strong>
+            <span id="reductionSelection">후보에서 6개 선택</span>
+          </div>
+          <div class="reductionActions">
+            <button type="button" class="secondary" id="reductionClearBtn" disabled>선택 초기화</button>
+            <button type="button" class="secondary" id="reductionHalfBtn" disabled>남은 번호 채우기</button>
+            <button type="button" class="secondary" id="reductionAutoBtn" disabled>자동으로 6개</button>
+          </div>
+          <button type="button" class="primary reductionPickSaveBtn" id="reductionPickSaveBtn" disabled>번호 줄이기 번호 저장</button>
+          <p id="reductionSaveInfo" class="hint reductionSaveInfo" role="status"></p>
+        </div>
+        <div id="reductionGrid" class="reductionGrid" role="group" aria-label="후보군에서 번호 선택"></div>
       </div>
-      <button type="button" class="primary reductionPickSaveBtn" id="reductionPickSaveBtn" disabled>번호 줄이기 번호 저장</button>
-      <p id="reductionSaveInfo" class="hint reductionSaveInfo" role="status"></p>
       <button type="button" class="secondary reductionCandidateSaveBtn" id="reductionSaveAllBtn" disabled>후보군 분석자료 저장</button>
       <details id="reductionSaved" class="reductionSaved" hidden><summary><span>저장한 번호 추리기 보기</span><b id="reductionSavedCount">0세트</b><i aria-hidden="true">⌄</i></summary><div class="reductionHistoryBody"><div id="reductionSavedTitle" class="reductionSavedTitle"></div><div id="reductionSavedList" class="reductionSavedList"></div></div></details>
       <button type="button" class="gptCopyBtn" id="reductionCopyBtn">GPT 분석자료 복사</button>
@@ -165,6 +172,6 @@
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.3/dist/umd/supabase.js"></script>
 <script defer src="supabase-config.js"></script>
 <script defer src="lotto-sync.js?v=4"></script>
-<script defer src="app.js?v=20261231-save-methods"></script>
+<script defer src="app.js?v=20261231-reduction-controls"></script>
 </body>
 </html>

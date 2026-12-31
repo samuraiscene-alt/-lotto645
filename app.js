@@ -499,17 +499,15 @@ function reductionRecordDate(record){
   return reductionNextTargetDate(record.baseDraw)||record.savedAt||"";
 }
 function renderReductionSaved(){
-  const allButton=$("reductionSaveAllBtn"),pickButton=$("reductionPickSaveBtn"),box=$("reductionSaved"),title=$("reductionSavedTitle"),list=$("reductionSavedList"),countLabel=$("reductionSavedCount");
-  if(!allButton||!pickButton||!box||!title||!list)return;
+  const allButton=$("reductionSaveAllBtn"),box=$("reductionSaved"),title=$("reductionSavedTitle"),list=$("reductionSavedList"),countLabel=$("reductionSavedCount");
+  if(!allButton||!box||!title||!list)return;
   const history=getReductionHistory(),targetDraw=reductionState?.baseDraw?reductionState.baseDraw+1:null;
   const currentRecord=history.records.find(item=>item.targetDraw===targetDraw);
   const records=history.records.filter(item=>item.candidateSavedAt||(item.sets||[]).length).sort((a,b)=>reductionRecordDate(b).localeCompare(reductionRecordDate(a)));
   const totalSets=records.reduce((sum,item)=>sum+(item.sets||[]).length,0);
   allButton.disabled=!reductionState||!!currentRecord?.candidateSavedAt;
   allButton.textContent=currentRecord?.candidateSavedAt?"후보군 분석자료 저장 완료":"후보군 분석자료 저장";
-  const selected=reductionSelected.join(",");
-  const alreadySaved=Boolean(currentRecord?.sets?.some(item=>item.numbers.join(",")===selected));
-  pickButton.disabled=!reductionState||reductionSelected.length!==6||alreadySaved;
+  updateReductionSaveButton(currentRecord);
   box.hidden=!records.length;
   if(countLabel)countLabel.textContent=totalSets+"세트";
   title.textContent="연도별 저장 기록 · 누적 "+totalSets+"세트 / "+records.length+"주";
@@ -551,6 +549,12 @@ function renderReductionSaved(){
     $("reductionSaveInfo").textContent=draw+"회 저장 조합을 삭제했어.";
     renderReductionSaved();
   });
+}
+
+function updateReductionSaveButton(record){
+  const selected=reductionSelected.join(",");
+  const alreadySaved=record?.sets?.some(item=>item.numbers.join(",")===selected);
+  $("reductionPickSaveBtn").disabled=reductionSelected.length!==6||Boolean(alreadySaved);
 }
 function saveReductionCandidateData(){
   if(!reductionState)return;
@@ -606,6 +610,8 @@ function renderReduction(){
   if(!reductionState){
     $("reductionSummary").textContent="당첨 데이터를 불러오는 중입니다.";
     grid.innerHTML="";
+    reductionSelected=[];
+    renderReductionSelection();
     return;
   }
   const s=reductionState,candidateSet=new Set(s.candidates);
@@ -617,24 +623,40 @@ function renderReduction(){
       <div class="reductionGradeNumbers">
         ${group.nums.map(n=>{
           const counts=[s.counts.year[n],s.counts.half[n],s.counts.quarter[n]];
-          const selected=reductionSelected.includes(n);
           const status=candidateSet.has(n)?"후보군 포함":s.topExcluded.includes(n)?"상위 제외":s.bottomExcluded.includes(n)?"하위 제외":"동률 경계 보류";
-          return `<button type="button" class="reductionNum ${candidateSet.has(n)?"eligible":"ineligible"} ${selected?"selected":""}" data-number="${n}" ${candidateSet.has(n)?"":"disabled"} aria-label="${gradeIndex+1}등급, ${n}번, 1년 ${counts[0]}회, 6개월 ${counts[1]}회, 3개월 ${counts[2]}회, ${status}" title="${gradeIndex+1}등급 · ${status} · 1년 ${counts[0]}회 / 6개월 ${counts[1]}회 / 3개월 ${counts[2]}회"><b>${n}</b><small>${counts.join("·")}</small></button>`;
+          return `<button type="button" class="reductionNum ${candidateSet.has(n)?"eligible":"ineligible"}" data-number="${n}" ${candidateSet.has(n)?"aria-pressed=\"false\"":"disabled"} aria-label="${gradeIndex+1}등급, ${n}번, 1년 ${counts[0]}회, 6개월 ${counts[1]}회, 3개월 ${counts[2]}회, ${status}" title="${gradeIndex+1}등급 · ${status} · 1년 ${counts[0]}회 / 6개월 ${counts[1]}회 / 3개월 ${counts[2]}회"><b>${n}</b><small>${counts.join("·")}</small></button>`;
         }).join("")}
       </div>
     </div>
   `).join("");
   grid.querySelectorAll(".reductionNum.eligible").forEach(button=>button.onclick=()=>toggleReductionNumber(Number(button.dataset.number)));
-  $("reductionSelection").textContent=reductionSelected.length?`선택: ${reductionSelected.join(" · ")} · ${reductionSelected.length}/6개`:"후보 번호를 선택하세요. 0/6";
-  $("reductionHalfBtn").disabled=reductionSelected.length>=6||s.candidates.length<6;
-  $("reductionAutoBtn").disabled=s.candidates.length<6;
+  renderReductionSelection();
   renderReductionSaved();
+}
+
+function renderReductionSelection(){
+  const count=reductionSelected.length;
+  const canFill=(reductionState?.candidates.length||0)>=6;
+  $("reductionSelectionCount").textContent=`선택 ${count}/6`;
+  $("reductionSelection").textContent=count?reductionSelected.join(" · "):"후보에서 6개 선택";
+  $("reductionClearBtn").disabled=!count;
+  $("reductionHalfBtn").disabled=!canFill||!count||count===6;
+  $("reductionAutoBtn").disabled=!canFill;
+  $("reductionSaveInfo").textContent="";
+  const targetDraw=reductionState?.baseDraw+1;
+  updateReductionSaveButton(count===6?getReductionHistory().records.find(record=>record.targetDraw===targetDraw):null);
+  $("reductionGrid").querySelectorAll(".reductionNum.eligible").forEach(button=>{
+    const selected=reductionSelected.includes(Number(button.dataset.number));
+    button.classList.toggle("selected",selected);
+    button.setAttribute("aria-pressed",String(selected));
+  });
 }
 function toggleReductionNumber(n){
   if(!reductionState?.candidates.includes(n)) return;
   if(reductionSelected.includes(n)) reductionSelected=reductionSelected.filter(x=>x!==n);
   else if(reductionSelected.length<6) reductionSelected=[...reductionSelected,n].sort((a,b)=>a-b);
-  renderReduction();
+  else return;
+  renderReductionSelection();
 }
 function randomSample(pool,count){
   const shuffled=[...pool];
@@ -649,7 +671,7 @@ function fillReductionRandom(keepCount){
   const keep=keepCount?reductionSelected:[];
   const remaining=reductionState.candidates.filter(n=>!keep.includes(n));
   reductionSelected=[...keep,...randomSample(remaining,6-keep.length)].sort((a,b)=>a-b);
-  renderReduction();
+  renderReductionSelection();
 }
 function reductionCopyText(){
   if(!reductionState) return "당첨 데이터를 아직 불러오지 못했습니다.";
@@ -1407,7 +1429,7 @@ if($("rarityToggle"))$("rarityToggle").onclick=()=>{
   $("rarityToggle").classList.toggle("open",open);
   $("rarityToggle").setAttribute("aria-expanded",String(open));
 };
-if($("reductionClearBtn"))$("reductionClearBtn").onclick=()=>{reductionSelected=[];renderReduction();$("reductionSaveInfo").textContent="";};
+if($("reductionClearBtn"))$("reductionClearBtn").onclick=()=>{reductionSelected=[];renderReductionSelection();};
 if($("reductionSaveAllBtn"))$("reductionSaveAllBtn").onclick=saveReductionCandidateData;
 if($("reductionPickSaveBtn"))$("reductionPickSaveBtn").onclick=saveReductionPick;
 if($("reductionHalfBtn"))$("reductionHalfBtn").onclick=()=>fillReductionRandom(true);
