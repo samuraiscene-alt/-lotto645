@@ -41,7 +41,6 @@ Deno.serve(async (request: Request) => {
       repositoryId: String(payload.repository_id) === "1337028723",
       repositoryName: payload.repository === repository,
       workflow: payload.workflow_ref === workflow + ref,
-      subject: payload.sub === "repo:" + repository + ":ref:" + ref,
     };
     const failed = Object.entries(identityChecks).filter(([, passed]) => !passed).map(([claim]) => claim);
     if (failed.length) return reply(403, { error: "Unexpected workflow identity", failed });
