@@ -202,3 +202,13 @@
 .saveSuccessOverlay.show .saveSuccessCircle path{animation:saveSuccessCheck .38s .12s ease-out forwards}
 @keyframes saveSuccessCheck{to{stroke-dashoffset:0}}
 @media(prefers-reduced-motion:reduce){.saveSuccessOverlay,.saveSuccessCircle{transition:none!important}.saveSuccessOverlay.show .saveSuccessCircle path{animation:none;stroke-dashoffset:0}}
+
+.lottoDataPanel {
+  margin: 1rem auto;
+  padding: 1rem;
+  max-width: 48rem;
+}
+.lottoDataPanel summary { cursor: pointer; }
+.lottoDataPanel input { max-width: 100%; }
+.lottoDataPanel form, .lottoDataPanel label, .lottoDataPanel details { margin-block: .65rem; }
+.lottoDataPanel details p { overflow-wrap: anywhere; }

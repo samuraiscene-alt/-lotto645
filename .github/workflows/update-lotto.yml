@@ -44,3 +44,10 @@ jobs:
 
           git commit -m "Auto update lotto data and rarity model"
           git push
+
+      - name: Sync winning numbers to Supabase
+        if: github.ref == 'refs/heads/main'
+        env:
+          LOTTO_SUPABASE_URL: https://qmoqzqfumxmifmffripo.supabase.co
+          LOTTO_SUPABASE_DRAW_KEY: ${{ secrets.LOTTO_SUPABASE_DRAW_KEY }}
+        run: python sync_lotto_draws.py

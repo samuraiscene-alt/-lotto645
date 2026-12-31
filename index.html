@@ -7,7 +7,7 @@
 <title>로또 6/45 분석기</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=20261108-v1.1.0">
+<link rel="stylesheet" href="style.css?v=20261231-sync">
 </head>
 <body>
 <div class="wrap">
@@ -130,6 +130,28 @@
     <svg viewBox="0 0 100 100" focusable="false"><path d="M27 52 L43 68 L74 34"></path></svg>
   </div>
 </div>
-<script src="app.js?v=20261108-v1.1.0"></script>
+<details class="lottoDataPanel">
+  <summary>데이터 저장 및 동기화</summary>
+  <form id="lottoSignIn">
+    <label for="lottoEmail">로그인 이메일</label>
+    <input id="lottoEmail" type="email" autocomplete="email" required>
+    <button type="submit">로그인 링크 보내기</button>
+  </form>
+  <button id="lottoSignOut" type="button" hidden>로그아웃</button>
+  <p id="lottoSyncStatus" role="status">기기 저장 사용 중</p>
+  <button id="lottoRetry" type="button">지금 동기화</button>
+  <label for="lottoRoundFilter">조회 회차</label>
+  <input id="lottoRoundFilter" type="number" inputmode="numeric" min="1">
+  <button id="lottoCopyCurrent" type="button">이번 주 분석자료 복사</button>
+  <button id="lottoCopyRound" type="button">선택 회차 분석자료 복사</button>
+  <div id="lottoSavedMethods"></div>
+  <button id="lottoBackup" type="button">전체 JSON 백업</button>
+  <label for="lottoRestore">JSON 복원</label>
+  <input id="lottoRestore" type="file" accept=".json,application/json">
+</details>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.3/dist/umd/supabase.js"></script>
+<script defer src="supabase-config.js"></script>
+<script defer src="lotto-sync.js"></script>
+<script defer src="app.js?v=20261231-sync"></script>
 </body>
 </html>

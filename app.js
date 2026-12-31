@@ -2,6 +2,7 @@ let rows = [];
 let sourceRows = [];
 let current = [];
 let generated = [];
+let generatedDataSnapshot = null;
 let latestDrawData = null;
 let recommendationStrategy = "balanced";
 let rareMode = false;
@@ -232,13 +233,13 @@ async function loadAutoData(){
       .sort((a,b)=>b.draw-a.draw);
 
     latestDrawData = sourceRows[0];
+    window.lottoData?.setRound(latestDrawData.draw + 1);
 
     $("data").value =
       sourceRows.map(formatInputRow).join("\n");
 
     setLatestUI();
     analyze();
-    await hydrateReductionHistoryArchive();
     renderReduction();
     await hydrateRecommendationHistoryArchive();
 
@@ -475,25 +476,6 @@ function getReductionHistory(){
   }catch{return {schemaVersion:1,records:[]};}
 }
 function saveReductionHistory(history){localStorage.setItem(REDUCTION_HISTORY_KEY,JSON.stringify(history));}
-async function hydrateReductionHistoryArchive(){
-  try{
-    const response=await fetch("./lotto_number_reduction_history.json?t="+Date.now(),{cache:"no-store"});
-    if(!response.ok)return;
-    const archived=await response.json();
-    if(!Array.isArray(archived.records))return;
-    const local=getReductionHistory(),merged=new Map();
-    archived.records.forEach(record=>merged.set(record.targetDraw,{...record,sets:[...(record.sets||[])]}));
-    local.records.forEach(record=>{
-      const existing=merged.get(record.targetDraw);
-      if(!existing){merged.set(record.targetDraw,{...record,sets:[...(record.sets||[])]});return;}
-      const seen=new Set((existing.sets||[]).map(item=>(item.numbers||[]).join(",")));
-      (record.sets||[]).forEach(item=>{const key=(item.numbers||[]).join(",");if(!seen.has(key)){existing.sets.push(item);seen.add(key);}});
-      merged.set(record.targetDraw,{...existing,...record,candidateNumbers:record.candidateNumbers?.length?record.candidateNumbers:existing.candidateNumbers,excluded:record.excluded||existing.excluded,ranking:record.ranking?.length?record.ranking:existing.ranking,candidateSavedAt:record.candidateSavedAt||existing.candidateSavedAt,sets:existing.sets});
-    });
-    local.records=[...merged.values()].sort((a,b)=>(a.targetDraw||0)-(b.targetDraw||0));
-    saveReductionHistory(local);
-  }catch(error){console.warn("번호 추리기 기록 보관본을 불러오지 못했습니다.",error);}
-}
 function reductionRecordTemplate(state){
   const ranking=state.ranked.map(n=>({number:n,grade:state.gradeByNumber[n],rank:state.rankByNumber[n],appearances:{year:state.counts.year[n],halfYear:state.counts.half[n],threeMonths:state.counts.quarter[n]},status:state.candidates.includes(n)?"candidate":state.topExcluded.includes(n)?"excluded_top":state.bottomExcluded.includes(n)?"excluded_bottom":"tie_boundary_retained"}));
   return {schemaVersion:1,targetDraw:state.baseDraw?state.baseDraw+1:null,baseDraw:state.baseDraw,targetDate:reductionNextTargetDate(state.baseDraw),savedAt:new Date().toISOString(),candidateSavedAt:null,windows:{year:state.windows.year,halfYear:state.windows.half,threeMonths:state.windows.quarter},cutoff:{topShare:state.topShare,bottomShare:state.bottomShare,topTarget:state.topTarget,bottomTarget:state.bottomTarget},candidateNumbers:[...state.candidates],excluded:{top:[...state.topExcluded],bottom:[...state.bottomExcluded],tieBoundaryRetained:[...state.protectedTies]},ranking,sets:[]};
@@ -560,6 +542,7 @@ function renderReductionSaved(){
   list.querySelectorAll(".reductionDeleteBtn").forEach(del=>del.onclick=()=>{
     const draw=Number(del.dataset.draw),index=Number(del.dataset.index),latest=getReductionHistory(),active=latest.records.find(item=>item.targetDraw===draw);
     if(!active)return;
+    window.lottoData?.removeReduction(active,active.sets[index]);
     active.sets.splice(index,1);
     if(!active.sets.length&&!active.candidateSavedAt)latest.records=latest.records.filter(item=>item!==active);
     saveReductionHistory(latest);
@@ -574,6 +557,7 @@ function saveReductionCandidateData(){
   if(!record){record=reductionRecordTemplate(reductionState);history.records.push(record);}
   if(record.candidateSavedAt){$("reductionSaveInfo").textContent=`${targetDraw}회 후보군 자료는 이미 저장되어 있어.`;return;}
   record.candidateSavedAt=new Date().toISOString();
+  record.candidateSyncId=window.lottoData?.saveReduction(record,null);
   history.records.sort((a,b)=>(a.targetDraw||0)-(b.targetDraw||0));
   saveReductionHistory(history);
   $("reductionSaveInfo").textContent=`✓ ${targetDraw||"다음"}회 후보군 전체 자료 저장 완료`;
@@ -586,7 +570,9 @@ function saveReductionPick(){
   let record=history.records.find(item=>item.targetDraw===targetDraw);
   if(!record){record=reductionRecordTemplate(reductionState);history.records.push(record);}
   if(record.sets.some(item=>item.numbers.join(",")===numbers.join(","))){$("reductionSaveInfo").textContent="이미 저장된 조합이야.";return;}
-  record.sets.push({numbers,savedAt:new Date().toISOString()});
+  const savedSet={numbers,savedAt:new Date().toISOString()};
+  savedSet.syncId=window.lottoData?.saveReduction(reductionRecordTemplate(reductionState),savedSet);
+  record.sets.push(savedSet);
   history.records.sort((a,b)=>(a.targetDraw||0)-(b.targetDraw||0));
   saveReductionHistory(history);
   $("reductionSaveInfo").textContent=`✓ ${targetDraw||"다음"}회 후보군과 번호 조합 저장 완료`;
@@ -596,7 +582,7 @@ function saveReductionPick(){
 function reductionHistoryForExport(){
   return getReductionHistory().records.map(record=>{
     const target=sourceRows.find(row=>row.draw===record.targetDraw);
-    if(!target)return {...record,result:null};
+    if(!target)return {...record,result:record.result??null};
     const winning=[...target.nums],candidateSet=new Set(record.candidateNumbers||[]),winSet=new Set(winning);
     return {...record,result:{winning,bonus:target.bonus,candidateHits:winning.filter(n=>candidateSet.has(n)),candidateHitCount:winning.filter(n=>candidateSet.has(n)).length,sets:(record.sets||[]).map(item=>({numbers:[...item.numbers],savedAt:item.savedAt||null,hits:item.numbers.filter(n=>winSet.has(n)),hitCount:item.numbers.filter(n=>winSet.has(n)).length,bonusHit:item.numbers.includes(target.bonus)&&!winSet.has(target.bonus)}))}};
   });
@@ -801,6 +787,12 @@ function generate(){
     if(!seen.has(key)&&rareAccept(s)){seen.add(key);generated.push(s);}
   }
   if(!generated.length){alert("현재 고정수/제외수 조건으로 조합을 만들 수 없습니다.");return;}
+  const ranked = Array.from({length:45},(_,i)=>i+1).sort((a,b)=>weights[b]-weights[a]||a-b);
+  generatedDataSnapshot = {
+    settings: recommendationSnapshot(),
+    weights: ranked.map((number,index)=>({number,weight:weights[number],rank:index+1})),
+    appearances: {year:countsFor(52).slice(1),halfYear:countsFor(26).slice(1),threeMonths:countsFor(13).slice(1)},
+  };
   renderSets();
   $("saveBtn").disabled=false;
   $("saveInfo").textContent=latestDrawData?latestDrawData.draw+1+"회용으로 저장 가능":"저장 가능";
@@ -963,6 +955,7 @@ async function hydrateRecommendationHistoryArchive(){
         targetDraw:record.targetDraw,
         source,
         sets,
+        result:record.result??null,
         settings:{
           strategy:settings.strategy||"balanced",
           period:settings.period==null?null:String(settings.period),
@@ -1028,6 +1021,8 @@ function saveGenerated(){
     sets:generated.map(s=>[...s]),
     settings:recommendationSnapshot()
   };
+  payload.weights=generatedDataSnapshot?.weights??null;
+  payload.syncId=window.lottoData?.saveRecommendation({...payload,settings:generatedDataSnapshot?.settings||payload.settings},generatedDataSnapshot);
   localStorage.setItem(STORAGE_KEY,JSON.stringify(payload));
   const history=getHistory();
   const idx=history.findIndex(x=>x.targetDraw===payload.targetDraw&&historySource(x)==="app");
@@ -1065,8 +1060,8 @@ function saveManualSets(){
   catch(err){info.textContent=err.message;return;}
   const targetDraw=latestDrawData.draw+1,history=getHistory();
   const idx=history.findIndex(x=>x.targetDraw===targetDraw&&historySource(x)==="gpt");
-  if(idx>=0&&!confirm(targetDraw+"회 GPT 기록을 새 입력 번호로 교체할까요?"))return;
   const payload={savedAt:new Date().toISOString(),baseDraw:latestDrawData.draw,targetDraw,source:"gpt",sets,settings:{strategy:"gpt",period:null,rareMode:false,fixed:[],excluded:[],setCount:sets.length,rarity:[]}};
+  payload.syncId=window.lottoData?.saveRecommendation(payload,null);
   if(idx>=0)history[idx]=payload;else history.push(payload);
   history.sort((a,b)=>(a.targetDraw||0)-(b.targetDraw||0));
   try{saveHistory(history);}
@@ -1097,11 +1092,14 @@ function analyzeSavedRecommendation(saved,target){
   const settings=saved.settings||{},win=new Set(target.nums),excluded=new Set(settings.excluded||[]),fixed=new Set(settings.fixed||[]);
   const excludedWins=target.nums.filter(n=>excluded.has(n)),fixedWins=target.nums.filter(n=>fixed.has(n)),pickCounts=Array(46).fill(0);(saved.sets||[]).flat().forEach(n=>pickCounts[n]++);
   const coveredWins=target.nums.filter(n=>pickCounts[n]>0),missedWins=target.nums.filter(n=>pickCounts[n]===0),setHits=(saved.sets||[]).map(set=>set.filter(n=>win.has(n)).length);
-  const best=Math.max(0,...setHits),avg=setHits.length?setHits.reduce((a,b)=>a+b,0)/setHits.length:0,prior=sourceRows.filter(r=>r.draw<target.draw).sort((a,b)=>b.draw-a.draw),priorWeights=historicalWeights(prior,settings.strategy||"balanced");
-  const ranked=Array.from({length:45},(_,i)=>i+1).sort((a,b)=>priorWeights[b]-priorWeights[a]||a-b),ranks=target.nums.map(n=>ranked.indexOf(n)+1),avgRank=ranks.reduce((a,b)=>a+b,0)/ranks.length,top15=target.nums.filter((n,i)=>ranks[i]<=15),reasons=[];
+  const best=Math.max(0,...setHits),avg=setHits.length?setHits.reduce((a,b)=>a+b,0)/setHits.length:0;
+  const ranksByNumber=new Map((saved.weights||[]).map(item=>[item.number,item.rank]));
+  const ranks=target.nums.map(n=>ranksByNumber.get(n));
+  const avgRank=ranks.every(Number.isFinite)?ranks.reduce((a,b)=>a+b,0)/ranks.length:null;
+  const top15=target.nums.filter((_,i)=>ranks[i]<=15),reasons=[];
   if(excludedWins.length)reasons.push(`당첨번호 중 제외수 ${excludedWins.join(" · ")} 포함`);else reasons.push("당첨번호가 제외수에 막힌 경우 없음");
   if(fixedWins.length)reasons.push(`고정수 적중 ${fixedWins.join(" · ")}`);if(missedWins.length)reasons.push(`10세트 전체에서 미포함 ${missedWins.join(" · ")}`);
-  if(historySource(saved)==="app")reasons.push(`추천 전 가중치 기준 당첨번호 평균 순위 ${avgRank.toFixed(1)}위 · 상위 15위 ${top15.length}개`);
+  if(historySource(saved)==="app")reasons.push(avgRank===null?"추천 당시 가중치 순위 기록 없음":`추천 당시 가중치 기준 당첨번호 평균 순위 ${avgRank.toFixed(1)}위 · 상위 15위 ${top15.length}개`);
   return {excludedWins,fixedWins,coveredWins,missedWins,best,avg,avgRank,top15,reasons};
 }
 function savedAnalysisHtml(saved,target){
@@ -1166,7 +1164,7 @@ function buildGptAnalysisText(){
       const an=analyzeSavedRecommendation(saved,target);
       const winningSet=new Set(target.nums),allUsed=new Set((saved.sets||[]).flat());
       record.result={winning:[...target.nums],bonus:target.bonus,bestHits:an.best,averageHits:Number(an.avg.toFixed(1)),excludedWinning:(st.excluded||[]).filter(n=>winningSet.has(n)),missingWinning:target.nums.filter(n=>!allUsed.has(n))};
-    }else record.result=null;
+    }else record.result=saved.result??null;
     return record;
   });
   lines.push("GPT에게 요청: 위 기록에서 추천 알고리즘이 당첨번호를 놓친 원인을 구분해서 설명하고, 다음 회차에서 고정수·제외수·기간별 가중치·세트 간 번호 분산을 어떻게 조정할지 제안해줘. 실제 당첨확률이 높아진다고 단정하지 말고 추천 방식의 개선과 한계를 함께 설명해줘.","","[GITHUB_ARCHIVE_JSON]");
@@ -1221,6 +1219,8 @@ function autoCheckSaved(){
 
 function deleteHistoryDraw(draw,source){
   if(draw===1243&&source==="app") localStorage.setItem(RECOVERY_1243_KEY,"deleted");
+  const records=getHistory().filter(h=>h.targetDraw===draw&&historySource(h)===source);
+  records.forEach(item=>window.lottoData?.removeRecommendation(item));
   const deleted=new Set(JSON.parse(localStorage.getItem(HISTORY_DELETED_KEY)||"[]"));
   deleted.add(`${draw}:${source}`);
   localStorage.setItem(HISTORY_DELETED_KEY,JSON.stringify([...deleted]));
