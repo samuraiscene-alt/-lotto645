@@ -7,12 +7,22 @@ on:
     # GitHub 일정 지연 또는 당첨 결과 반영 지연 시 재확인
     - cron: "40 12 * * 6"
   workflow_dispatch:
+  push:
+    branches: [feat/supabase-data-sync]
+    paths:
+      - .github/workflows/update-lotto.yml
+      - sync_lotto_draws.py
+      - supabase/functions/sync-lotto-draws/**
 
 permissions:
   contents: write
 
 jobs:
   update:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      id-token: write
     runs-on: ubuntu-latest
 
     steps:
@@ -44,3 +54,26 @@ jobs:
 
           git commit -m "Auto update lotto data and rarity model"
           git push
+
+      - name: Sync winning numbers to Supabase
+        env:
+          LOTTO_SUPABASE_URL: https://qmoqzqfumxmifmffripo.supabase.co
+        run: python sync_lotto_draws.py
+
+
+  verify-sync:
+    if: github.ref == 'refs/heads/feat/supabase-data-sync'
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Verify access and compare official draws
+        env:
+          LOTTO_SUPABASE_URL: https://qmoqzqfumxmifmffripo.supabase.co
+        run: python sync_lotto_draws.py
