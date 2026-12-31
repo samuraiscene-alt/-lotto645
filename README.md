@@ -30,3 +30,16 @@
 - `lotto_live_records`, `lotto_set_results`, `lotto_method_totals`에서 활성 기록과 자동 대조 결과를 조회합니다. 일반 로그인 세션은 자신의 데이터만 조회합니다.
 - 기존 번호 줄이기 보관본은 과거 삭제 이력이 없어 자동 복원에서 제외합니다. 기기에서 현재 확인 가능한 번호 줄이기 기록만 처음 로그인 시 이전합니다.
 - 기존 추천 데이터에 실제 가중치·순위가 없으면 해당 값은 비워 둡니다.
+
+### 홈 화면 이메일 인증번호
+
+기존 계정이 앱에서 로그인 인증번호를 받으려면 운영 Supabase 프로젝트의 Authentication → Emails에서 **Magic link or OTP** 메일 제목이나 본문에 `{{ .Token }}`을 넣습니다. 메일 제목만 편집할 수 있다면 `LOTTO645 로그인 인증번호 {{ .Token }}`으로 설정합니다. 기존 본문의 로그인 링크는 그대로 사용할 수 있습니다.
+
+신규 가입 메일에도 인증번호를 제공하려면 **Confirm Sign Up** 메일 서식에 다음 내용을 추가합니다.
+
+```html
+<p>홈 화면의 LOTTO 6/45 앱에 아래 인증번호를 입력하세요.</p>
+<p><strong>{{ .Token }}</strong></p>
+```
+
+2026년 6월 3일 이후 생성된 무료 프로젝트는 기본 메일 발송 서비스에서 서식을 수정할 수 없습니다. 이 경우 [사용자 지정 SMTP](https://supabase.com/docs/guides/auth/auth-smtp) 또는 [Send Email Hook](https://supabase.com/docs/guides/auth/auth-hooks/send-email-hook)을 설정한 뒤 메일에 번호가 들어가는 것을 확인하고 앱을 배포합니다.
